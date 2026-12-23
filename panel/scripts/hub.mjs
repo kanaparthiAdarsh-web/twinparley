@@ -214,7 +214,7 @@ export async function work(project, job, use = real) {
     return async (prompt, schema, size) => {
       if (halted) throw new Stopped()
       try {
-        const r = await ask(prompt, schema, MINUTES * 60000, MODELS[agent][size], EFFORT[size])
+        const r = await ask(prompt, schema, (count ? 3 : 1) * MINUTES * 60000, MODELS[agent][size], EFFORT[size])
         const fresh = r.usage.input - r.usage.cached + r.usage.output
         if (count) { count.tokens += fresh; count.cached += r.usage.cached } else { job.tokens[agent] += fresh; job.cached[agent] += r.usage.cached }
         return r
@@ -406,6 +406,7 @@ export async function work(project, job, use = real) {
         await ask(prompt, REPORT, 1)
         const result = copies.take(copy)
         if (!result) throw new Error('it changed no files')
+        writeFileSync(join(dir, 'alone.patch'), result.diff + '\n') // kept, so both results can be compared
         if (!job.test) break
         const t = await use.test(copy.cwd, job.test)
         copies.reset(copy, result.made)

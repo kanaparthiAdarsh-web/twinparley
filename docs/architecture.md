@@ -56,8 +56,20 @@ Tried with real agents on 2026-12-23, always with the same small two-part job. N
 | Team, with one check at the end (0.7) | 36k |
 | Team that also debated its own plan (0.7) | 71k; both agents agreed on one phase after one objection |
 
-One run each, so these are examples and not averages. A team still costs more than one agent on a job
-this small, so small jobs should stay with one agent. A big job is not measured yet.
+A bigger job, a shop back end of 10 modules from a written spec, was built by both at the same time and
+scored with 35 tests that neither side saw ([spec and tests](../results/big-job)):
+
+| Way | New tokens | Time | Hidden tests |
+|---|---|---|---|
+| Codex alone | 62k | about 7.5 minutes | 35 of 35 |
+| Team: debated plan, Claude built, Codex checked | 144k (130% more) | under 5 minutes | 35 of 35 |
+
+Both agents agreed on one phase, because the modules depend on each other. So phases running side by side
+are not measured on a big job. Codex's check found three faults in Claude's work; Codex alone had made
+only one of them, a small one. The builders were different models, so the time says little about teams.
+
+One run each, so these are examples and not averages. So far a team has never used fewer tokens than one
+agent. Its use is a second look, and carrying on when one app is out of limit.
 
 | Tool | What it does |
 |---|---|
@@ -407,7 +419,7 @@ Node only, with no extra packages.
 | The skills themselves work well in Claude and Codex | Not tested |
 | Installing and removing from GitHub, both apps | Tested on 2026-12-23 |
 | Claude and Codex working and debating through the hub | Tested with real agents; a real disagreement only with pretend agents |
-| How many tokens it reduces | None on the one job compared so far: the team used 168% more than one agent before version 0.7 and 53% more since. Bigger jobs are not measured |
+| How many tokens it reduces | None on the one job compared so far: the team used 168% more than one agent before version 0.7 and 53% more since. On a 10-module job it used 130% more, with equal quality |
 
 ## Later: open problems with a reward
 

@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+const load = f => import(new URL(`../src/${f}.mjs`, import.meta.url))
+const P = (sku, price, more = {}) => [sku, { sku, name: sku + ' name', price, tax: 0, stock: 10, low: 2, ...more }]
+const now = () => { let i = 0; return () => new Date(Date.UTC(2026, 0, 30, 23, 0) + i++ * 3600000).toISOString() }
+
+test('money: accepts', async () => { const { parseMoney: p } = await load('money'); for (const [t, n] of [['5', 500], ['5.5', 550], [' 12.34 ', 1234], ['-0.05', -5], ['1,234,567.89', 123456789], ['1234.5', 123450], ['0', 0], ['19.99', 1999], ['1.15', 115]]) assert.equal(p(t) + 0, n, t) })
+test('money: refuses', async () => { const { parseMoney: p } = await load('money'); for (const t of ['', ' ', '1.234', '12,34', '1,23', ',5', '1e3', '$5', '--1', 'abc', '1 000', 5, null, undefined, '1,2345', '0x10', 'Infinity']) assert.throws(() => p(t), RangeError, String(t)) })
+test('money: formats', async () => { const { formatMoney: f } = await load('money'); assert.deepEqual([0, 5, 123456, -123456, 100000000].map(f), ['0.00', '0.05', '1,234.56', '-1,234.56', '1,000,000.00']); for (const x of [1.5, NaN, Infinity, '5']) assert.throws(() => f(x), RangeError) })
+
+test('csv: quotes, line breaks and CRLF', async () => { const { parseCsv: p } = await load('csv'); assert.deepEqual(p('a,b\r\n"x ""q""","1\n2"\r\n3,\r\n'), [{ a: 'x "q"', b: '1\n2' }, { a: '3', b: '' }]) })
+test('csv: byte order mark, blank lines, no last line break', async () => { const { parseCsv: p } = await load('csv'); assert.deepEqual(p('\ufeffa,b\n\n1,2\n\n3,4'), [{ a: '1', b: '2' }, { a: '3', b: '4' }]) })
+test('csv: line numbers count lines inside quotes', async () => { const { parseCsvRows: r } = await load('csv'); assert.deepEqual(r('a,b\n"1\n2\n3",x\n\n4,y').map(x => x.line), [2, 6]) })
+test('csv: wrong field count names the line', async () => { const { parseCsv: p } = await load('csv'); assert.throws(() => p('a,b\n"1\n2",x\n5'), /line 4\b/); assert.throws(() => p('a,b\n1,2,3'), /line 2\b/) })
+test('csv: open quote names the line where it opened', async () => { const { parseCsv: p } = await load('csv'); assert.throws(() => p('a,b\n1,2\n3,"x\ny\nz'), /line 3\b/) })
+test('csv: writes and reads back', async () => { const { parseCsv: p, toCsv: t } = await load('csv'); assert.equal(t([{ a: 'x,y', b: null }, { a: 'q"', b: 0 }], ['a', 'b']), 'a,b\n"x,y",\n"q""",0\n'); const rows = [{ a: 'l1\r\nl2', b: ' s ' }]; assert.deepEqual(p(t(rows, ['a', 'b'])), rows) })
+
+const HEAD = 'sku,name,price,tax,stock,low\n'
+test('catalog: reads any column order', async () => { const { loadCatalog: l } = await load('catalog'); const m = l('low,stock,tax,price,name,sku\n1,2,20,"1,000.50", Tea , T1 \n'); assert.ok(m instanceof Map); assert.deepEqual(m.get('T1'), { sku: 'T1', name: 'Tea', price: 100050, tax: 20, stock: 2, low: 1 }) })
+test('catalog: collects every problem with its line', async () => {
+  const { loadCatalog: l, CatalogError: E } = await load('catalog')
+  let e; try { l(HEAD + 'A,a,1,0,1,1\nA,b,1,0,1,1\nB,,x,101,-1,1.5\n') } catch (x) { e = x }
+  assert.ok(e instanceof E && e instanceof Error); assert.ok(e.problems.every(p => /^line \d+: /.test(p)))
+  assert.equal(e.problems.filter(p => p.startsWith('line 3: ')).length, 1); assert.equal(e.problems.filter(p => p.startsWith('line 4: ')).length, 5)
+})
+test('catalog: a missing column is one problem on line 1', async () => { const { loadCatalog: l } = await load('catalog'); assert.throws(() => l('sku,name,price,tax,stock\nA,a,1,0,1\n'), e => e.problems.length === 1 && e.problems[0].startsWith('line 1: ') && e.problems[0].includes('low')) })
+test('catalog: empty number cells are problems', async () => { const { loadCatalog: l } = await load('catalog'); assert.throws(() => l(HEAD + 'A,a,1,,,\n'), e => e.problems.length === 3) })
+
+test('pricing: plain cart with tax, repeated sku joined', async () => { const { priceCart: c } = await load('pricing'); const r = c([{ sku: 'A', qty: 1 }, { sku: 'B', qty: 1 }, { sku: 'A', qty: 2 }], new Map([P('A', 105, { tax: 10 }), P('B', 200)])); assert.deepEqual(r, { lines: [{ sku: 'A', name: 'A name', qty: 3, gross: 315, discount: 0, net: 315, tax: 32 }, { sku: 'B', name: 'B name', qty: 1, gross: 200, discount: 0, net: 200, tax: 0 }], subtotal: 515, orderDiscount: 0, tax: 32, total: 547 }) })
+test('pricing: percent rounds half up, bundle counts whole groups, best rule wins', async () => {
+  const { priceCart: c } = await load('pricing'), m = new Map([P('A', 105)])
+  assert.equal(c([{ sku: 'A', qty: 1 }], m, [{ type: 'percent', sku: 'A', percent: 10 }]).lines[0].discount, 11)
+  assert.equal(c([{ sku: 'A', qty: 7 }], m, [{ type: 'bundle', sku: 'A', buy: 2, free: 1 }]).lines[0].discount, 210)
+  assert.equal(c([{ sku: 'A', qty: 3 }], m, [{ type: 'percent', sku: 'A', percent: 50 }, { type: 'bundle', sku: 'A', buy: 2, free: 1 }]).lines[0].discount, 158)
+})
+test('pricing: order discount is shared by largest remainder, ties to the earlier line', async () => {
+  const { priceCart: c } = await load('pricing')
+  const r = c(['A', 'B', 'C'].map(sku => ({ sku, qty: 1 })), new Map([P('A', 100), P('B', 100), P('C', 100)]), [{ type: 'order', over: 300, off: 100 }])
+  assert.deepEqual(r.lines.map(l => l.discount), [34, 33, 33]); assert.equal(r.total, 200)
+  const s = c([{ sku: 'A', qty: 1 }, { sku: 'B', qty: 1 }], new Map([P('A', 100), P('B', 299)]), [{ type: 'order', over: 1, off: 10 }])
+  assert.deepEqual(s.lines.map(l => l.discount), [3, 7])
+})
+test('pricing: largest order rule only, never under zero, tax after sharing', async () => {
+  const { priceCart: c } = await load('pricing'), m = new Map([P('A', 100, { tax: 50 })])
+  const r = c([{ sku: 'A', qty: 1 }], m, [{ type: 'order', over: 50, off: 10 }, { type: 'order', over: 100, off: 500 }, { type: 'order', over: 101, off: 900 }])
+  assert.deepEqual([r.subtotal, r.orderDiscount, r.tax, r.total], [100, 100, 0, 0])
+  assert.equal(c([{ sku: 'A', qty: 1 }], m, [{ type: 'order', over: 1, off: 1 }]).tax, 50)
+})
+test('pricing: refuses bad carts and changes no input', async () => {
+  const { priceCart: c } = await load('pricing'), m = new Map([P('A', 100)])
+  for (const q of [0, -1, 1.5, '2', NaN]) assert.throws(() => c([{ sku: 'A', qty: q }], m), RangeError)
+  assert.throws(() => c([], m), RangeError); assert.throws(() => c([{ sku: 'ZZ', qty: 1 }], m), /ZZ/)
+  const lines = [{ sku: 'A', qty: 1 }, { sku: 'A', qty: 1 }], before = JSON.stringify([lines, [...m]]); c(lines, m); assert.equal(JSON.stringify([lines, [...m]]), before)
+})
+
+test('stock: reserve, release, commit, add', async () => {
+  const { Stock } = await load('stock'), m = new Map([P('A', 1), P('B', 1)]), s = new Stock(m)
+  s.reserve('1', [{ sku: 'A', qty: 4 }, { sku: 'A', qty: 2 }]); assert.deepEqual([s.onHand('A'), s.available('A')], [10, 4])
+  s.release('1'); assert.equal(s.available('A'), 10)
+  s.reserve('2', [{ sku: 'A', qty: 6 }]); s.commit('2'); assert.deepEqual([s.onHand('A'), s.available('A')], [4, 4])
+  s.add('A', 3); assert.equal(s.available('A'), 7); assert.equal(m.get('A').stock, 10)
+  assert.throws(() => s.release('2')); assert.throws(() => s.commit('x'))
+})
+test('stock: all or nothing, tells what is short', async () => {
+  const { Stock, StockError } = await load('stock'), s = new Stock(new Map([P('A', 1), P('B', 1)]))
+  assert.throws(() => s.reserve('1', [{ sku: 'A', qty: 1 }, { sku: 'B', qty: 6 }, { sku: 'B', qty: 5 }]), e => { assert.ok(e instanceof StockError); assert.deepEqual(e.short, [{ sku: 'B', wanted: 11, available: 10 }]); return true })
+  assert.equal(s.available('A'), 10); s.reserve('1', [{ sku: 'A', qty: 1 }]); assert.throws(() => s.reserve('1', [{ sku: 'A', qty: 1 }])); assert.equal(s.available('A'), 9)
+})
+test('stock: survives JSON with reservations', async () => { const { Stock } = await load('stock'), s = new Stock(new Map([P('A', 1)])); s.reserve('1', [{ sku: 'A', qty: 4 }]); const t = Stock.from(JSON.parse(JSON.stringify(s))); assert.equal(t.available('A'), 6); t.commit('1'); assert.equal(t.onHand('A'), 6); assert.equal(s.onHand('A'), 10) })
+
+const shop = async (rules = []) => { const { Stock } = await load('stock'), { Orders, StateError } = await load('orders'), products = new Map([P('A', 100), P('B', 250)]), stock = new Stock(products); return { products, stock, Orders, StateError, orders: new Orders({ products, stock, rules, now: now() }) } }
+test('orders: the whole life of an order', async () => {
+  const { orders: o, stock: s } = await shop(), a = o.create([{ sku: 'A', qty: 2 }])
+  assert.equal(a.id, 'O-0001'); assert.equal(a.state, 'new'); assert.equal(a.totals.total, 200); assert.equal(s.available('A'), 8)
+  assert.equal(o.pay(a.id).state, 'paid'); assert.equal(o.ship(a.id).state, 'shipped'); assert.equal(s.onHand('A'), 8)
+  const r = o.takeBack(a.id); assert.equal(r.state, 'returned'); assert.equal(s.available('A'), 10)
+  assert.deepEqual(r.history.map(h => h.state), ['new', 'paid', 'shipped', 'returned']); assert.equal(r.history[1].at, '2026-01-31T00:00:00.000Z')
+})
+test('orders: cancel and refund give stock back', async () => { const { orders: o, stock: s } = await shop(); const a = o.create([{ sku: 'A', qty: 2 }]), b = o.create([{ sku: 'A', qty: 3 }]); o.pay(b.id); assert.equal(o.cancel(a.id).state, 'cancelled'); assert.equal(o.cancel(b.id).state, 'refunded'); assert.equal(s.available('A'), 10) })
+test('orders: wrong steps change nothing', async () => {
+  const { orders: o, stock: s, StateError } = await shop(), a = o.create([{ sku: 'A', qty: 1 }])
+  assert.throws(() => o.ship(a.id), e => e instanceof StateError && e.from === 'new' && e.action === 'ship'); assert.throws(() => o.takeBack(a.id), StateError)
+  o.cancel(a.id); assert.throws(() => o.cancel(a.id), StateError); assert.throws(() => o.pay(a.id), StateError); assert.equal(o.get(a.id).history.length, 2); assert.equal(s.available('A'), 10); assert.throws(() => o.pay('O-9999'))
+})
+test('orders: a failed order uses no id and no stock', async () => { const { orders: o, stock: s } = await shop(); assert.throws(() => o.create([{ sku: 'A', qty: 1 }, { sku: 'B', qty: 99 }])); assert.throws(() => o.create([{ sku: 'A', qty: 1 }, { sku: 'Z', qty: 1 }])); assert.equal(s.available('A'), 10); assert.equal(o.create([{ sku: 'A', qty: 1 }]).id, 'O-0001') })
+test('orders: copies cannot change what is inside', async () => { const { orders: o } = await shop(), a = o.create([{ sku: 'A', qty: 1 }]); a.state = 'x'; a.history.push(1); o.get(a.id).totals.total = 0; o.list()[0].totals.lines[0].qty = 99; const g = o.get(a.id); assert.deepEqual([g.state, g.history.length, g.totals.total, g.totals.lines[0].qty], ['new', 1, 100, 1]) })
+test('orders: survive JSON and go on counting', async () => { const { orders: o, stock, products, Orders } = await shop(); o.create([{ sku: 'A', qty: 1 }]); o.create([{ sku: 'B', qty: 1 }]); const p = Orders.from(JSON.parse(JSON.stringify(o)), { products, stock }); assert.equal(p.create([{ sku: 'A', qty: 1 }]).id, 'O-0003'); assert.equal(p.pay('O-0001').state, 'paid'); assert.equal(p.list().length, 3) })
+
+const order = (state, paid, lines) => ({ id: 'x', state, totals: { lines, total: lines.reduce((n, l) => n + l.net, 0) }, history: [{ state: 'new', at: '2026-01-01T00:00:00.000Z' }, ...(paid ? [{ state: 'paid', at: paid }] : []), ...(state === 'shipped' ? [{ state, at: '2026-03-01T00:00:00.000Z' }] : [])] })
+const L = (sku, qty, net) => ({ sku, name: sku, qty, net, gross: net, discount: 0, tax: 0 })
+test('reports: by UTC day of payment, only paid or shipped', async () => { const { salesByDay: d } = await load('reports'); assert.deepEqual(d([order('shipped', '2026-01-31T23:59:59.000Z', [L('A', 1, 100)]), order('paid', '2026-01-02T00:00:00.000Z', [L('A', 1, 5)]), order('paid', '2026-01-31T00:00:00.000Z', [L('B', 1, 50)]), order('new', null, [L('A', 1, 9)]), order('refunded', '2026-01-02T00:00:00.000Z', [L('A', 1, 9)])]), [{ day: '2026-01-02', orders: 1, total: 5 }, { day: '2026-01-31', orders: 2, total: 150 }]) })
+test('reports: top products order and limit', async () => { const { topProducts: t } = await load('reports'); const o = [order('paid', '2026-01-02T00:00:00.000Z', [L('C', 2, 10), L('B', 2, 10), L('A', 1, 999), L('D', 2, 20)]), order('new', null, [L('A', 50, 1)])]; assert.deepEqual(t(o, 3).map(x => x.sku), ['D', 'B', 'C']); assert.deepEqual(t(o, 1), [{ sku: 'D', name: 'D', qty: 2, net: 20 }]) })
+test('reports: low stock uses available units', async () => { const { lowStock: l } = await load('reports'), { Stock } = await load('stock'), m = new Map([P('B', 1), P('A', 1), P('C', 1, { stock: 2 })]), s = new Stock(m); s.reserve('1', [{ sku: 'B', qty: 9 }]); assert.deepEqual(l(m, s), [{ sku: 'B', name: 'B name', available: 1, low: 2 }, { sku: 'C', name: 'C name', available: 2, low: 2 }]) })
+
+test('html: escapes data and is a full page', async () => {
+  const { renderReport: r } = await load('html'), h = r({ title: `<b>"T" & 'x'</b>`, days: [{ day: '2026-01-02', orders: 1, total: 123456 }], top: [{ sku: '<script>', name: `"><img src=x>`, qty: 1, net: 5 }], low: [] })
+  assert.doesNotMatch(h, /<script>|<img|<b>/); assert.match(h, /<!doctype html>/i); assert.match(h, /<html lang="en">/); assert.match(h, /1,234\.56/); assert.match(h, /&amp;/)
+  assert.equal(h.match(/<h1[ >]/g).length, 1); assert.equal(h.match(/<table/g).length, 2); assert.match(h, /<th scope="col"/); assert.match(h, /Nothing to show/)
+})
+
+const cli = () => { const dir = mkdtempSync(join(tmpdir(), 'shop-')), data = join(dir, 'd.json'), bin = new URL('../bin/shop.mjs', import.meta.url).pathname.replace(/^\/(\w:)/, '$1'); writeFileSync(join(dir, 'c.csv'), HEAD + 'TEA,Tea,5.00,10,5,1\nBOXx2,Box,1.50,0,5,5\n'); return { dir, data, raw: (...a) => { const r = spawnSync(process.execPath, [bin, ...a], { cwd: dir, encoding: 'utf8' }); return [r.status, r.stdout.trim(), r.stderr.trim()] }, run(...a) { return this.raw('--data', data, ...a) } } }
+test('cli: import, rules, sell, steps, list', () => {
+  const c = cli(); assert.deepEqual(c.run('import', 'c.csv').slice(0, 2), [0, '2 products'])
+  writeFileSync(join(c.dir, 'r.json'), '[{"type":"order","over":1000,"off":100}]'); assert.deepEqual(c.run('rules', 'r.json').slice(0, 2)[0], 0)
+  assert.deepEqual(c.run('sell', 'TEAx2', 'BOXx2x1').slice(0, 2), [0, 'O-0001 11.41']) // 1150 - 100, shares 87 and 13, tax 91
+  assert.equal(c.run('pay', 'O-0001')[1], 'O-0001 paid'); assert.equal(c.run('ship', 'O-0001')[1], 'O-0001 shipped'); assert.equal(c.run('return', 'O-0001')[1], 'O-0001 returned'); assert.equal(c.run('list')[1], 'O-0001 returned 11.41')
+})
+test('cli: a failure is one plain line, exit 1, and leaves the file alone', () => {
+  const c = cli(); c.run('import', 'c.csv'); c.run('sell', 'TEAx1'); const before = readFileSync(c.data, 'utf8')
+  for (const a of [['sell', 'TEAx99'], ['sell', 'NOPEx1'], ['sell', 'TEA'], ['ship', 'O-0001'], ['pay', 'O-7777'], ['import', 'c.csv'], ['import', 'none.csv'], ['rules', 'none.json']]) { const [code, , err] = c.run(...a); assert.equal(code, 1, a.join(' ')); assert.equal(err.split('\n').length, 1, err); assert.ok(err); assert.equal(readFileSync(c.data, 'utf8'), before) }
+})
+test('cli: usage mistakes end with 2, catalogue problems each get a line', () => {
+  const c = cli(); for (const a of [[], ['list'], ['--data', c.data], ['--data', c.data, 'dance']]) assert.equal(c.raw(...a)[0], 2, a.join(' '))
+  writeFileSync(join(c.dir, 'bad.csv'), HEAD + 'A,,1,0,1,1\nB,b,x,0,1,1\n'); const [code, , err] = c.run('import', 'bad.csv'); assert.equal(code, 1); assert.equal(err.split(/\r?\n/).filter(l => /line \d+: /.test(l)).length, 2); assert.equal(existsSync(c.data), false)
+})
+test('cli: report shows sales and stock', () => { const c = cli(); c.run('import', 'c.csv'); c.run('sell', 'TEAx2'); c.run('pay', 'O-0001'); assert.deepEqual(c.run('report', 'out.html').slice(0, 2), [0, 'Wrote out.html']); const h = readFileSync(join(c.dir, 'out.html'), 'utf8'); assert.match(h, /11\.00/); assert.match(h, /Tea/); assert.match(h, /BOXx2/) })
