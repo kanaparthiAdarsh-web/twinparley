@@ -1,4 +1,4 @@
-// The Codex side: an MCP server with one tool, which serves the dashboard on this computer only.
+// The MCP server both apps start: finds and opens skills, and serves the dashboard on this computer only.
 import { createHash, randomBytes } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
@@ -7,6 +7,7 @@ import { basename, isAbsolute, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { codexLogin, codexStatus } from './codex.mjs'
+import { find, line, open as openSkill } from './skills.mjs'
 import { whoCanWork } from './who.mjs'
 import { CLAUDE, CODEX } from '../hooks/logos.mjs'
 
@@ -84,31 +85,44 @@ export function dashboard(project, agents = { codexStatus, claudeState }) {
   })
 }
 
-const TOOL = {
+const text = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false })
+const TOOLS = [{
+  name: 'find_skill',
+  description: 'Search 1,200 expert skills (tech, design, frontend, backend, infrastructure, trading, motion, editing, testing, security, marketing, automation). Use before specialised work. Returns the 5 best matches.',
+  inputSchema: text({ task: { type: 'string', description: 'The job in a few English keywords' } }, ['task']),
+}, {
+  name: 'open_skill',
+  description: 'Read one skill found with find_skill. Open only the one that fits the job.',
+  inputSchema: text({ id: { type: 'string' }, user_approved: { type: 'boolean', description: 'True only if the user approved this held skill in the chat' } }, ['id']),
+}, {
   name: 'dashboard',
   description: 'Opens the twinparley dashboard: Claude and Codex connection, 5-hour and weekly limits, mode and main agent. Returns a local address; open it in the in-app browser beside the chat.',
-  inputSchema: { type: 'object', properties: { project: { type: 'string', description: 'Full path of the project folder that is open' } }, required: ['project'], additionalProperties: false },
-}
+  inputSchema: text({ project: { type: 'string', description: 'Full path of the project folder that is open' } }, ['project']),
+}]
 
 function serve() {
   const open = new Map()
   const send = o => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n')
   const lines = createInterface({ input: process.stdin })
   lines.on('close', () => process.exit(0))
-  lines.on('line', async line => {
+  lines.on('line', async message => {
     let m
-    try { m = JSON.parse(line) } catch { return }
+    try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.2.0' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.3.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
-    if (m.method === 'tools/list') return send({ id: m.id, result: { tools: [TOOL] } })
-    if (m.method !== 'tools/call' || m.params?.name !== 'dashboard') return send({ id: m.id, error: { code: -32601, message: 'not found' } })
+    if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
+    if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
+    const say = words => send({ id: m.id, result: { content: [{ type: 'text', text: words }] } })
     try {
-      const given = m.params.arguments?.project
+      const args = m.params.arguments ?? {}
+      if (m.params.name === 'find_skill') return say(find(String(args.task ?? '')).map(line).join('\n') || 'No skill matches. Try other words, or work without one.')
+      if (m.params.name === 'open_skill') return say(await openSkill(String(args.id ?? ''), { userApproved: args.user_approved === true }))
+      const given = args.project
       if (typeof given !== 'string' || !isAbsolute(given) || !statSync(given).isDirectory()) throw new Error('project must be the full path of an existing folder')
       const project = resolve(given)
       if (!open.has(project)) open.set(project, await dashboard(project))
-      send({ id: m.id, result: { content: [{ type: 'text', text: `Dashboard: ${open.get(project).url}\nOpen this address in the in-app browser. It works while this Codex session is open.` }] } })
+      say(`Dashboard: ${open.get(project).url}\nOpen this address in the in-app browser. It works while this session is open.`)
     } catch (e) {
       send({ id: m.id, result: { isError: true, content: [{ type: 'text', text: e.message }] } })
     }

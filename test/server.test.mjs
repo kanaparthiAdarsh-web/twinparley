@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { dashboard } from '../panel/scripts/server.mjs'
 
@@ -40,4 +42,27 @@ test('dashboard: shows status, saves choices, refuses other pages', async t => {
   assert.equal((await fetch(url + 'choose', { method: 'POST', headers, body: 'not json' })).status, 400)
   assert.equal((await fetch(url + 'choose', { method: 'POST', headers, body: 'x'.repeat(2000) })).status, 413)
   assert.ok(existsSync(join(project, '.duo')))
+})
+
+test('the server answers the way the apps ask', async () => {
+  const child = spawn(process.execPath, [join(import.meta.dirname, '../panel/scripts/server.mjs')])
+  const answers = {}
+  createInterface({ input: child.stdout }).on('line', l => { const m = JSON.parse(l); answers[m.id] = m })
+  const ask = (id, method, params) => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n')
+  child.stdin.write('not json\n')
+  ask(1, 'initialize', { protocolVersion: '2025-06-18' })
+  ask(2, 'tools/list')
+  ask(3, 'tools/call', { name: 'find_skill', arguments: { task: 'slow postgres query' } })
+  ask(4, 'tools/call', { name: 'open_skill', arguments: { id: 'no/such/skill' } })
+  ask(5, 'tools/call', { name: 'dashboard', arguments: { project: 'relative' } })
+  ask(6, 'tools/call', { name: 'other' })
+  for (let i = 0; i < 100 && Object.keys(answers).length < 6; i++) await new Promise(ok => setTimeout(ok, 50))
+  const closed = new Promise(ok => child.on('close', ok))
+  child.stdin.end()
+  assert.equal(await closed, 0)
+  assert.deepEqual(answers[2].result.tools.map(t => t.name), ['find_skill', 'open_skill', 'dashboard'])
+  assert.equal(answers[3].result.isError, undefined)
+  assert.match(answers[3].result.content[0].text, /postgres/i)
+  assert.ok(answers[4].result.isError && answers[5].result.isError)
+  assert.ok(answers[6].error)
 })

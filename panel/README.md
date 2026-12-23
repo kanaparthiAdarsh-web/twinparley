@@ -15,6 +15,13 @@ changed files: when, which agent, which files, and the first sentence of its ans
 writes it, so no agent can forget and it uses no tokens. Both agents are told to read it first.
 If both work at the same moment, a change can be credited to the wrong agent.
 
+**Skills on demand:** 1,200 skills in 12 domains, behind two small tools, `find_skill` and
+`open_skill`. The skill texts are not in this repository, since many licences do not allow
+that. One is downloaded from its author's GitHub page when needed, checked against the exact
+version that was indexed, and kept in `~/.twinparley/skills`. 26 with risky wording are held
+back until you approve them. The check finds common tricks; it does not prove a skill is safe.
+`catalogue/build-index.mjs` rebuilds the index.
+
 **Compressing:** in Claude Code, a chat that is at least 50% full is compressed when a turn
 finishes, at most once in 30 minutes. `Customize` turns it off. Codex compresses by itself.
 

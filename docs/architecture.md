@@ -114,6 +114,21 @@ and sales, automation.
   feature go to Claude; the rest work for either, with a short translation note for Codex.
 - **Trading** skills are for research, past-price tests and practice money only.
 
+## Skills on demand
+
+Built, and tried with both agents on 2026-12-23: asked about a slow Postgres query, Claude and
+Codex each found and opened the same skill by themselves.
+
+| What sits in every chat | Tokens (measured with Claude Haiku) |
+|---|---|
+| All 1,200 skills listed the usual way (estimate from a sample of 100) | about 115,000 |
+| twinparley's three tools instead | 385 |
+| One search, when needed | about 300 |
+| Opening one skill, when needed | about 2,000 for a middle-sized one (estimate) |
+
+The apps shorten long skill lists themselves, so the real saving depends on how many skills you
+would otherwise install. Searching uses word matching on this computer, not an AI call.
+
 ## Skill workers
 
 Work is split into parts. Each part gets its own short-lived session with **one skill**. It
@@ -223,6 +238,7 @@ box. Working now: connection status, both apps' limits, `Connect`, `Customize`, 
 | Limits, chat context and cost | Working |
 | Figures from Ponytail and Token Optimizer, their panels folded away | Working; other plugins' panels are left whole |
 | Codex: the same dashboard as a page in its in-app browser | Built; Codex does not let plugins draw panels yet |
+| 1,200 skills found and opened on demand | Working in both apps |
 | Shared memory `.duo/combined.md`, written by a script after each turn | Built for both apps |
 | Compress a chat that is 50% full when a turn ends | Built for Claude Code; Codex does this itself |
 | Mode and main agent | Saved only; the hub will act on them |
