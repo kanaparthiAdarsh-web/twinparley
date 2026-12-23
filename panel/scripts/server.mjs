@@ -3,10 +3,13 @@ import { createHash, randomBytes } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { homedir } from 'node:os'
 import { basename, isAbsolute, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { codexLogin, codexStatus } from './codex.mjs'
+import { codexLogin, codexSetup, codexStatus } from './codex.mjs'
+import { columns } from './chart.mjs'
+import { change, stats } from './stats.mjs'
 import { find, line, open as openSkill } from './skills.mjs'
 import { duo, SAYS, scene, withTeam } from './duo.mjs'
 import { current, goOn, report, start, stop } from './hub.mjs'
@@ -14,7 +17,7 @@ import { whoCanWork } from './who.mjs'
 import { CLAUDE, CODEX } from '../hooks/logos.mjs'
 
 const MODES = ['off', 'light', 'full', 'ultra'], MAINS = ['claude', 'codex', 'both']
-const page = fileURLToPath(new URL('../web/index.html', import.meta.url))
+const PAGES = { '/': 'index.html', '/setup': 'setup.html' }
 const json = path => { try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null } }
 
 function claudeState() {
@@ -23,7 +26,20 @@ function claudeState() {
   try { return JSON.parse(r.stdout).loggedIn ? 'connected' : 'signed-out' } catch { return 'signed-out' }
 }
 
-export function dashboard(project, agents = { codexStatus, claudeState }) {
+// true, false, or null when it could not be read. Nothing is changed.
+async function checks(project) {
+  const works = (...cmd) => spawnSync(cmd[0], cmd.slice(1), { cwd: project, timeout: 10000, windowsHide: true }).status === 0
+  const [codex, inCodex] = await Promise.all([codexStatus(), codexSetup(project)])
+  const plugins = json(join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'plugins', 'installed_plugins.json'))
+  return {
+    node: Number(process.versions.node.split('.')[0]) >= 22, git: works('git', '--version'), project: works('git', 'rev-parse', '--git-dir'),
+    claude: claudeState() === 'connected', codex: codex.state === 'connected',
+    inClaude: Object.keys(plugins?.plugins ?? {}).some(p => p.startsWith('twinparley@')),
+    inCodex: inCodex && inCodex.installed, scripts: inCodex && inCodex.scripts > 0 && inCodex.approved === inCodex.scripts,
+  }
+}
+
+export function dashboard(project, agents = { codexStatus, claudeState, checks }) {
   const shared = join(project, '.duo')
   mkdirSync(shared, { recursive: true })
   // Keeps private work out of Git, whatever the project's own rules are.
@@ -50,8 +66,8 @@ export function dashboard(project, agents = { codexStatus, claudeState }) {
     try {
       // Another website could point its own name at this computer, so only our address is answered.
       if (req.headers.host !== `127.0.0.1:${server.address().port}`) return reply(403, { error: 'wrong address' })
-      if (req.method === 'GET' && req.url === '/') {
-        return reply(200, readFileSync(page, 'utf8').replace('{{KEY}}', key).replace('{{CLAUDE}}', CLAUDE).replace('{{CODEX}}', CODEX), 'text/html')
+      if (req.method === 'GET' && Object.hasOwn(PAGES, req.url)) {
+        return reply(200, readFileSync(fileURLToPath(new URL(`../web/${PAGES[req.url]}`, import.meta.url)), 'utf8').replace('{{KEY}}', key).replace('{{CLAUDE}}', CLAUDE).replace('{{CODEX}}', CODEX), 'text/html')
       }
       if (req.headers['x-key'] !== key) return reply(403, { error: 'open the page again' })
       if (req.method === 'GET' && req.url === '/status') {
@@ -64,6 +80,11 @@ export function dashboard(project, agents = { codexStatus, claudeState }) {
         const name = scene(...withTeam(part('busy-claude.json'), part('busy-codex.json'), current(project)), debate, Date.now())
         return reply(200, { name, team: current(project) && report(current(project)), says: SAYS[name], picture: duo(name, 144), debate: name === 'conflict' ? debate : null })
       }
+      if (req.method === 'GET' && req.url === '/stats') {
+        const s = stats(project)
+        return reply(200, { ...s, change: change(s.compares), picture: columns(s.days, 700, 120) })
+      }
+      if (req.method === 'GET' && req.url === '/checks') return reply(200, await agents.checks(project))
       if (req.method === 'POST' && req.url === '/choose') {
         let body = ''
         for await (const d of req) if ((body += d).length > 1000) return reply(413, { error: 'too long' })
@@ -109,6 +130,7 @@ const TOOLS = [{
     goal: { type: 'string', description: 'The whole job, or the question to debate' },
     parts: { type: 'array', items: text({ name: { type: 'string', description: 'Short, like menu-page' }, task: { type: 'string', description: 'Everything the worker must know; it cannot see this chat' }, after: { type: 'array', items: { type: 'string' }, description: 'Parts that must finish first' }, skill: { type: 'string', description: 'Id from find_skill, if one fits' } }, ['name', 'task']) },
     test: { type: 'string', description: 'Command that must pass, such as npm test' },
+    compare: { type: 'boolean', description: 'Only if the user asks: one agent also does the whole job alone, to measure which uses fewer tokens. Costs extra' },
   }, ['project', 'goal']),
 }, {
   name: 'team_status',
@@ -116,8 +138,8 @@ const TOOLS = [{
   inputSchema: text({ project: { type: 'string' }, action: { type: 'string', enum: ['wait', 'stop', 'continue'], description: 'continue: run the unfinished parts again' } }, ['project']),
 }, {
   name: 'dashboard',
-  description: 'Opens the twinparley dashboard: Claude and Codex connection, 5-hour and weekly limits, mode and main agent. Returns a local address; open it in the in-app browser beside the chat.',
-  inputSchema: text({ project: { type: 'string', description: 'Full path of the project folder that is open' } }, ['project']),
+  description: 'Opens the twinparley dashboard: Claude and Codex connection, 5-hour and weekly limits, token graphs, mode and main agent; or its setup page. Returns a local address; open it in the in-app browser beside the chat.',
+  inputSchema: text({ project: { type: 'string', description: 'Full path of the project folder that is open' }, page: { type: 'string', enum: ['dashboard', 'setup'] } }, ['project']),
 }]
 
 function serve() {
@@ -155,7 +177,7 @@ function serve() {
         return say(report(current(project)))
       }
       if (!open.has(project)) open.set(project, await dashboard(project))
-      say(`Dashboard: ${open.get(project).url}\nOpen this address in the in-app browser. It works while this session is open.`)
+      say(`${args.page === 'setup' ? `Setup: ${open.get(project).url}setup` : `Dashboard: ${open.get(project).url}`}\nOpen this address in the in-app browser. It works while this session is open.`)
     } catch (e) {
       send({ id: m.id, result: { isError: true, content: [{ type: 'text', text: e.message }] } })
     }

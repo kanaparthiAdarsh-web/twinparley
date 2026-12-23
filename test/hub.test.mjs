@@ -187,3 +187,14 @@ test('limits are told apart from other errors', () => {
   for (const t of ["You've hit your usage limit.", "You've hit your limit · resets 3pm", 'Claude usage limit reached', "You've hit your weekly limit"]) assert.ok(isLimit(t), t)
   for (const t of ['time limit reached', 'context limit', 'crashed']) assert.ok(!isLimit(t), t)
 })
+
+test('hub: a comparison measures one agent on the same start and joins only the team', async () => {
+  const dir = folder({ mode: 'light', main: 'codex' })
+  const use = pretend({ act: i => { const alone = i.prompt.startsWith('Do this whole job'); assert.equal(existsSync(join(i.cwd, 'b.txt')), false); put(i, alone ? 'alone.txt' : 'b.txt', 'x') } })
+  const job = await go(dir, { parts: [part('b')], compare: true }, use)
+  assert.deepEqual([job.state, job.alone.state, job.alone.tokens, job.tokens], ['done', 'done', 70, { claude: 0, codex: 70 }])
+  assert.equal(existsSync(join(dir, 'alone.txt')), false)
+  assert.ok(existsSync(join(dir, 'b.txt')))
+  assert.match(report(job), /compared with Claude alone: done, 70 new tokens/)
+  assert.throws(() => newJob(dir, { goal: 'x', compare: true }), /needs parts/)
+})

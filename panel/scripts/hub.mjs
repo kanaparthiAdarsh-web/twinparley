@@ -50,11 +50,12 @@ export function settings(project) {
   return { mode: ['off', 'light', 'full', 'ultra'].includes(s?.mode) ? s.mode : 'full', lead: ['claude', 'codex', 'both'].includes(s?.main) ? s.main : 'both' }
 }
 
-export function newJob(project, { goal, parts = [], test }, driver = 'claude') {
+export function newJob(project, { goal, parts = [], test, compare = false }, driver = 'claude') {
   const { mode, lead } = settings(project)
   if (mode === 'off') throw new Error('twinparley is off in this project. Do the work alone, or the user can choose another mode in the panel.')
   if (typeof goal !== 'string' || !goal.trim()) throw new Error('goal is empty')
   if (!Array.isArray(parts) || parts.length > 12) throw new Error('give at most 12 parts')
+  if (compare && !parts.length) throw new Error('a comparison needs parts, not a debate')
   const names = parts.map(p => p.name)
   for (const [i, p] of parts.entries()) {
     if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(p.name ?? '') || names.indexOf(p.name) !== i) throw new Error('each part needs its own short name of small letters, digits and hyphens')
@@ -63,7 +64,8 @@ export function newJob(project, { goal, parts = [], test }, driver = 'claude') {
   }
   if (current(project)?.state === 'working') throw new Error('A team job is already running here. Wait for it with team_status, or stop it.')
   const at = Date.now()
-  return { id: new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, '-'), goal, test: test || null, mode, lead, driver, state: 'working', at, started: at, pid: 0, note: '', tokens: { claude: 0, codex: 0 },
+  return { id: new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, '-'), goal, test: test || null, mode, lead, driver, state: 'working', at, started: at, pid: 0, note: '', tokens: { claude: 0, codex: 0 }, cached: { claude: 0, codex: 0 },
+    alone: compare ? { agent: driver, state: 'waiting', tokens: 0, cached: 0 } : null,
     parts: parts.map(p => ({ name: p.name, task: p.task, after: p.after ?? [], skill: p.skill ?? null, state: 'waiting' })) }
 }
 
@@ -116,6 +118,10 @@ export function report(job) {
     if (p.files) lines.push(`  files: ${p.files.slice(0, 12).join(', ')}${p.files.length > 12 ? ` and ${p.files.length - 12} more` : ''}. tests: ${p.tests}. check: ${p.check}.`)
     if (p.problem) lines.push(`  problem: ${p.problem}`)
     if (p.note) lines.push(`  note: ${p.note}`)
+  }
+  if (job.alone) {
+    const team = job.tokens.claude + job.tokens.codex, a = job.alone
+    lines.push(`compared with ${NAME[a.agent]} alone: ${a.state}${a.tests ? `, tests ${a.tests}` : ''}, ${k(a.tokens)} new tokens${a.state === 'done' && job.state === 'done' && a.tokens ? `. The team used ${Math.abs(Math.round((team / a.tokens - 1) * 100))}% ${team > a.tokens ? 'more' : 'less'}` : ''}${a.note ? `. ${a.note}` : ''}`)
   }
   if (job.joined) lines.push(`all joined: tests ${job.joined}`)
   if (job.note) lines.push(job.note)
@@ -176,13 +182,14 @@ export async function work(project, job, use = real) {
     if (take) load[one]++ // counted at once, so two parts starting together do not both take the same one
     return one
   }
-  function person(agent, cwd, write) {
+  function person(agent, cwd, write, count) {
     const ask = use.session(agent, cwd, write)
     return async (prompt, schema, size) => {
       if (halted) throw new Stopped()
       try {
         const r = await ask(prompt, schema, MINUTES * 60000, MODELS[agent][size])
-        job.tokens[agent] += r.usage.input - r.usage.cached + r.usage.output
+        const fresh = r.usage.input - r.usage.cached + r.usage.output
+        if (count) { count.tokens += fresh; count.cached += r.usage.cached } else { job.tokens[agent] += fresh; job.cached[agent] += r.usage.cached }
         return r
       } catch (e) {
         if (halted) throw new Stopped()
@@ -322,6 +329,29 @@ export async function work(project, job, use = real) {
     }
   }
 
+  // The same job by one agent with its normal model, from the same starting point. Never joined: it is only measured.
+  async function doAlone(copy) {
+    const a = job.alone
+    Object.assign(a, { state: 'working', tokens: 0, cached: 0, note: '' })
+    try {
+      const ask = person(a.agent, copy.cwd, true, a)
+      let prompt = `Do this whole job in the current folder: ${job.goal}\n\n${job.parts.map(p => `- ${p.task}`).join('\n')}\n\nDo not commit, push, install, or touch other folders. Check your own work before you finish. At the end, report: summary and problem.`
+      for (let i = 0; ; i++) {
+        await ask(prompt, REPORT, 1)
+        const result = copies.take(copy)
+        if (!result) throw new Error('it changed no files')
+        if (!job.test) break
+        const t = await use.test(copy.cwd, job.test)
+        copies.reset(copy, result.made)
+        a.tests = t.ok === null ? t.tail : t.ok ? 'passed' : 'failed'
+        if (t.ok !== false) break
+        if (i === TRIES - 1) throw new Error('its tests still fail')
+        prompt = `The tests fail. Find the cause and fix it. End of the output:\n${t.tail}`
+      }
+      a.state = 'done'
+    } catch (e) { a.state = 'failed'; a.note = halted ? 'stopped' : cut(e.message, 200) } finally { try { copies.close(copy) } catch {} }
+  }
+
   const size = job.mode === 'ultra' ? 1 : 0
   try {
     note()
@@ -332,6 +362,7 @@ export async function work(project, job, use = real) {
       copies = openCopies(project)
       copies.clear(); mkdirSync(join(duoDir(project), 'work'), { recursive: true })
       if (job.mode === 'ultra' && !job.talk) job.talk = await discuss(`We will do this job together: ${job.goal}\nParts:\n${job.parts.map(p => `- ${p.name}: ${p.task}`).join('\n')}\nWhat is the best way to do it, and what is easy to get wrong?`)
+      const alone = job.alone && job.alone.state !== 'done' && job.parts.every(p => p.state === 'waiting') ? doAlone(copies.open(`${job.id}-alone`)) : null
       const going = new Map()
       let stopErr
       for (;;) {
@@ -346,6 +377,7 @@ export async function work(project, job, use = real) {
         if (!going.size) break
         await Promise.race(going.values())
       }
+      await alone
       if (stopErr) throw stopErr
       // Parts that pass alone can still fail together, so the joined project is tested once more.
       if (job.test && job.parts.filter(p => p.state === 'done').length > 1) {

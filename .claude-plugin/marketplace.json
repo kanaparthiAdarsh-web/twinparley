@@ -1,0 +1,1 @@
+{ "name": "twinparley", "owner": { "name": "twinparley" }, "plugins": [{ "name": "twinparley", "source": "./panel", "description": "Claude and Codex as one team: shared work, memory, limits and skills." }] }

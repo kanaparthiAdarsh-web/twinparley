@@ -77,6 +77,20 @@ export async function codexStatus() {
     : { state: signedOut ? 'signed-out' : 'missing', limits: none }
 }
 
+// For the setup page: is the plugin in Codex, and did the person approve its scripts?
+export async function codexSetup(cwd) {
+  const { signedIn } = find()
+  if (!signedIn) return null
+  let server
+  try {
+    server = await appServer(signedIn)
+    const [plugins, hooks] = await Promise.all([server.call('plugin/installed', {}), server.call('hooks/list', { cwds: [cwd] })])
+    const mine = plugins.marketplaces.flatMap(m => m.plugins).some(p => p.name === 'twinparley' && p.installed && p.enabled)
+    const all = new Map(hooks.data.flatMap(d => d.hooks).filter(h => h.pluginId?.startsWith('twinparley@')).map(h => [h.key, h]))
+    return { installed: mine, scripts: all.size, approved: [...all.values()].filter(h => h.trustStatus === 'trusted').length }
+  } catch { return null } finally { server?.close() }
+}
+
 // Opens Codex's own sign-in page. The person signs in there; nothing passes through here.
 export function codexLogin() {
   const { signedIn, signedOut } = find()

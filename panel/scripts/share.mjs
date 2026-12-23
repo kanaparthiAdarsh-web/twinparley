@@ -1,7 +1,7 @@
 // Shows this Claude Code chat in Codex, under the same folder. It uses Codex's own import, which
 // adds only new messages to the same chat and leaves a chat alone once the person continued it there.
 // Only the person's messages and the final answers go in: a whole chat with its steps can be 20 times larger.
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -20,12 +20,13 @@ const textOf = c => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b =
 // The person's messages and the last answer of each finished turn, oldest first.
 export function talk(jsonl) {
   const out = []
-  let title
+  let title, all = 0 // all: characters of every message, as a full copy would hold
   for (const l of jsonl.split('\n')) {
     let m
     try { m = JSON.parse(l) } catch { continue }
     if (m.type === 'ai-title' || m.type === 'custom-title') title = m.customTitle ?? m.aiTitle ?? title
     if (m.isSidechain || m.isMeta || m.isCompactSummary || !m.uuid) continue
+    if (m.type === 'user' || m.type === 'assistant') all += textOf(m.message?.content).length
     const later = m.type === 'attachment' && m.attachment?.type === 'queued_command' && !m.attachment.isMeta && m.attachment.commandMode !== 'task-notification'
     if (m.type === 'user' || later) {
       const text = clean(later ? textOf(m.attachment.prompt) : textOf(m.message?.content))
@@ -37,7 +38,7 @@ export function talk(jsonl) {
     }
   }
   while (out.at(-1)?.role === 'user') out.pop() // still being answered
-  return { title, messages: out }
+  return { title, all, messages: out }
 }
 
 // What to add now. A long old chat starts with its first message and its newest part.
@@ -58,7 +59,7 @@ export async function share(sessionId, cwd, { home = homedir(), exe = findCodex(
   const projects = join(home, '.claude', 'projects')
   const source = readdirSync(projects).map(d => join(projects, d, `${sessionId}.jsonl`)).find(existsSync)
   if (!source) return 'no chat yet'
-  const { title, messages } = talk(readFileSync(source, 'utf8'))
+  const { title, all, messages } = talk(readFileSync(source, 'utf8'))
   // Codex takes chats only from a Claude folder in the home folder. A private one keeps the short
   // copy out of Claude Code's own list of chats.
   const ours = join(home, '.twinparley', 'home'), folder = join(ours, '.claude', 'projects', 'chats'), copy = join(folder, `${sessionId}.jsonl`)
@@ -76,6 +77,9 @@ export async function share(sessionId, cwd, { home = homedir(), exe = findCodex(
   })
   mkdirSync(folder, { recursive: true })
   appendFileSync(copy, lines.join(''))
+  // For the graph. About 4 characters make a token, so both numbers are estimates.
+  const kept = readFileSync(copy, 'utf8').trim().split('\n').reduce((n, l) => n + textOf(JSON.parse(l).message.content).length, 0)
+  writeFileSync(join(folder, `${sessionId}.size.json`), JSON.stringify({ cwd, at: Date.now(), full: Math.round(all / 4), short: Math.round(kept / 4) }))
   const server = await appServer(exe, { CODEX_HOME: codexHome, USERPROFILE: ours, HOME: ours })
   try {
     const finished = server.heard('externalAgentConfig/import/completed', 40000)
