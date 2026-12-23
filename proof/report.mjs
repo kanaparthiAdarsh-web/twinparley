@@ -1,0 +1,21 @@
+// Compares the three ways using every saved run.
+import { readFileSync } from 'node:fs'
+
+export function summarise(runs) {
+  return Object.fromEntries([...new Set(runs.map(r => r.way))].map(way => {
+    const rows = runs.filter(r => r.way === way), sum = k => rows.reduce((a, r) => a + r[k], 0)
+    const ok = rows.filter(r => r.accepted).length
+    return [way, {
+      runs: rows.length, accepted: ok, 'tests passed': `${sum('passed')}/${sum('total')}`,
+      'new tokens per run': Math.round(sum('fresh') / rows.length),
+      'cached per run': Math.round(sum('cached') / rows.length),
+      // Failed runs still cost tokens, so they count here.
+      'new tokens per success': ok ? Math.round(sum('fresh') / ok) : 'no success',
+      'seconds per run': Math.round(sum('seconds') / rows.length),
+    }]
+  }))
+}
+
+if (process.argv[1]?.endsWith('report.mjs')) {
+  console.table(summarise(readFileSync(new URL('../results/runs.jsonl', import.meta.url), 'utf8').trim().split('\n').map(l => JSON.parse(l))))
+}

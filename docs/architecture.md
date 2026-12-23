@@ -1,0 +1,182 @@
+# twinparley: architecture
+
+Status: the plan for the full product. Only the proof is built; see [the README](../README.md).
+What it does and why is in [the design](design.md). The skills are in
+[the skill catalogue](skill-catalogue.md). This page explains how the parts fit together.
+
+## The whole system
+
+```
+   Claude Code            Codex            Terminal         Dashboard
+   you type here      or you type here    or type here     or type here
+        |                    |                  |                |
+        +------- MCP --------+------------------+----------------+
+                                   |
+                     +-------------v--------------+
+                     |            HUB             |
+                     |  runs only on your PC      |
+                     |                            |
+                     |  1 Session   who, what     |
+                     |  2 Router    leader, model |
+                     |  3 Debate    max 3 rounds  |
+                     |  4 Skills    picks one     |
+                     |  5 Approvals waits for you |
+                     |  6 Meter     counts tokens |
+                     +------+--------------+------+
+                            |              |
+                    +-------v----+   +-----v------+
+                    |   CLAUDE   |<->|   CODEX    |
+                    | Haiku      |hub| gpt-6-luna |
+                    | Sonnet     |   | 6.2-sol    |
+                    | Opus       |   | 6.3-astra  |
+                    +-------+----+   +-----+------+
+                            |              |
+                            +--- your -----+
+                               project
+```
+
+| Part | Its one job |
+|---|---|
+| Session | Remembers the goal, sections and conversation numbers in `.duo/`, so work can resume |
+| Router | Chooses who leads and which model size, using the roles table and tryout scores |
+| Debate | Passes only disagreements between the two, then stops at agreement or round 3 |
+| Skills | Finds the one skill a section needs and gives it to that agent |
+| Approvals | Holds every "your click" action until you press Approve |
+| Meter | Records real token use for every call and draws the graphs |
+
+## Setup: paste one thing
+
+One GitHub repo serves both apps. A trial with a dummy plugin installed the same skill and
+MCP server into both, from the same folder.
+
+| Where you are | What you paste |
+|---|---|
+| Terminal | `npx github:OWNER/twinparley` (installs into every app it finds) |
+| Claude Code | `/plugin marketplace add OWNER/twinparley`, then `/plugin install duo@twinparley` |
+| Codex | `codex plugin marketplace add OWNER/twinparley`, then `codex plugin add duo@twinparley` |
+
+You can also paste the repo link into either chat and ask it to install; it will ask you
+before running anything. After installing, open a new session and type `duo status`.
+
+The installer checks Node, both logins and which Codex copy works, then says in plain words
+what is missing. It shows what it will change first, never replaces your existing settings,
+and `npx github:OWNER/twinparley remove` undoes it.
+
+**Private or public:** while the repo is private, these commands work only on computers
+signed in to a GitHub account you gave access. For anyone else to paste them, the repo must
+be public. That is your decision, and it stays private until you say otherwise.
+
+## Two-way control
+
+- **From Claude Code:** Claude asks the hub, and the hub gives work to Codex.
+- **From Codex:** Codex asks the hub, and the hub gives work to Claude.
+- **From the dashboard or terminal:** you ask the hub, and it uses both.
+
+The other app does not need to be open, because the hub starts its own session of it. If
+both are open, both see the same project and status. The hub does not take over a chat
+window that is already open in the other app; it runs a separate session beside it.
+
+Rules that keep this safe:
+
+1. The app you typed in is the **driver**. The other is the **partner**.
+2. A partner cannot start another partner, so Claude and Codex never call each other forever.
+3. Only one agent may change files at a time.
+4. Neither agent can approve for you, including for the other agent.
+5. Stop ends both sides.
+
+## A request from start to finish
+
+1. You type a goal. The hub asks up to 5 questions if something important is unclear.
+2. The router splits it, picks leaders, and starts each part on the smallest suitable model.
+3. The skill finder gives each part at most one skill.
+4. Small agents list doubts; a normal model answers; risky parts are debated.
+5. The leader works, the partner checks, and the test is run.
+6. Two failures move the part up to the top model.
+7. Actions that need you appear on the dashboard with the exact command.
+8. You get one joint answer in the place where you typed.
+
+## Skills in every domain
+
+The catalogue has 1,200 skills, 100 in each of 12 domains: technology, design, frontend,
+backend, infrastructure, trading, motion and effects, editing, testing, security, marketing
+and sales, automation.
+
+- **No repeats.** If two skills have the same name or nearly the same name, the more-installed
+  one stays and the next different skill takes the free place. A skill appears in one domain only.
+- **First choice.** 100 hand-picked skills, one per job, are tried before the rest.
+- **How one is chosen:** match the job, prefer first choice, check it still exists, then
+  download that one at a fixed version. Nothing else is loaded.
+- **Why not load them all:** the first 100 alone hold about 156,000 words. Twelve domains
+  would be far more than an agent can usefully read, and would cost tokens on every job.
+- **Before first use** you see the source, licence and any scripts. Popular does not mean
+  safe, so an unapproved skill is never used.
+- **Codex and Claude:** both read the same skill format. Skills that need a Claude-only
+  feature go to Claude; the rest work for either, with a short translation note for Codex.
+- **Trading** skills are for research, past-price tests and practice money only.
+
+## Graphs
+
+| Graph | What it shows |
+|---|---|
+| Tokens reduced | Percent and amount reduced, per day |
+| With and without twinparley | Two bars for the same job |
+| Claude and Codex | Tokens used by each, per day |
+| Model sizes | Share of work done by small, normal and top models |
+| Budget | Used and left |
+
+The graphs show how much was reduced and leave out the reasons.
+
+The number is real only if there is something to compare with. So **Compare** runs the same
+job once with the driver alone and once with twinparley, and the graph uses those pairs.
+Before the first Compare it says "Not measured yet". If twinparley used more tokens, the
+graph shows the increase. Cached tokens are counted separately, because they are still used.
+
+## Modes
+
+Off, Light, Full and Ultra, as described in the design. Type `duo light` in any app or use
+the dashboard. The mode is saved per project.
+
+## Repo layout
+
+```
+twinparley/
+  .claude-plugin/marketplace.json   the list both apps read
+  plugins/duo/
+    .claude-plugin/plugin.json      Claude's label
+    .codex-plugin/plugin.json       Codex's label
+    .mcp.json                       connects both to the hub
+    skills/duo/SKILL.md             short instructions
+    hub/                            the hub, one file per part above
+    dashboard/index.html            the page you watch
+    catalogue/skills.json           links, versions and licences, not copies
+    settings.json                   model names, limits, roles
+  install.mjs                       the paste-to-install command
+  test/                             runs with fake agents, costs no tokens
+```
+
+Node only, with no extra packages.
+
+## When something goes wrong
+
+| Problem | What happens |
+|---|---|
+| One login has expired | It says which, shows the login command, and the other keeps working alone |
+| An agent hits its usage limit | The work pauses and is saved; you choose to wait or continue with the other |
+| An agent stops answering | One retry, then the part is marked stuck and shown to you |
+| The budget is reached | Everything stops before the next call and asks you |
+| A skill was moved or deleted | The next skill for that job is offered |
+| The PC restarts | The hub continues from `.duo/`; unfinished edits return to the last checkpoint |
+
+## Proven and not proven
+
+| | Status |
+|---|---|
+| Claude and Codex each answer, use a fixed format, and continue a conversation | Tested |
+| Each can start a program through the MCP plug | Tested |
+| One plugin folder installs into both apps | Tested with a dummy plugin, from a local folder |
+| Codex is stopped from writing outside the project | Tested |
+| Every catalogue skill's file exists on GitHub | Checked 2026-12-23 |
+| The skills themselves work well in Claude and Codex | Not tested |
+| Installing from GitHub and with `npx` | Not tested; needs the repo |
+| Claude and Codex debating through the hub | Not tested; first build step |
+| How many tokens it reduces | Unknown until Compare has run |

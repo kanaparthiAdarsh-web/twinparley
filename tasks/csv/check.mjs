@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict'
+export default ({ parseCsv: p }) => [
+  ['simple rows', () => assert.deepEqual(p('a,b\nc,d'), [['a', 'b'], ['c', 'd']])],
+  ['CRLF', () => assert.deepEqual(p('a,b\r\nc,d\r\n'), [['a', 'b'], ['c', 'd']])],
+  ['quoted comma and quote', () => assert.deepEqual(p('"a,1","say ""hi"""'), [['a,1', 'say "hi"']])],
+  ['line breaks in quotes kept', () => assert.deepEqual(p('"a\r\nb",c\n"d\ne"'), [['a\r\nb', 'c'], ['d\ne']])],
+  ['empty text', () => assert.deepEqual(p(''), [])],
+  ['only BOM', () => assert.deepEqual(p('\uFEFF'), [])],
+  ['BOM before quote', () => assert.deepEqual(p('\uFEFF"a,b",c'), [['a,b', 'c']])],
+  ['only a line break', () => assert.deepEqual(p('\n'), [['']])],
+  ['empty line in the middle', () => assert.deepEqual(p('a\n\nb\n'), [['a'], [''], ['b']])],
+  ['two line breaks at the end', () => assert.deepEqual(p('a\n\n'), [['a'], ['']])],
+  ['trailing comma', () => assert.deepEqual(p('a,\n,'), [['a', ''], ['', '']])],
+  ['empty quoted field alone', () => assert.deepEqual(p('""'), [['']])],
+  ['quote inside plain field', () => assert.deepEqual(p('5" pipe,a"b"'), [['5" pipe', 'a"b"']])],
+  ['space before quote is plain', () => assert.deepEqual(p(' "a", b '), [[' "a"', ' b ']])],
+  ['never closed', () => assert.throws(() => p('a,"b\nc'), SyntaxError)],
+  ['text after closing quote', () => { assert.throws(() => p('"a"b,c'), SyntaxError); assert.throws(() => p('"a" ,c'), SyntaxError) }],
+  ['large input', () => assert.equal(p('"a""b",c\n'.repeat(100000)).length, 100000)],
+]

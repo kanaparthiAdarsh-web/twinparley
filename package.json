@@ -1,0 +1,12 @@
+{
+  "name": "twinparley",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "proof": "node proof/run.mjs",
+    "report": "node proof/report.mjs"
+  }
+}
