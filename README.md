@@ -22,6 +22,7 @@ You need Node 22 or newer, Git, and both Claude Code and Codex signed in.
 
 ```
 npm test                          free, uses fake agents
+node proof/preflight.mjs          two tiny calls that check the Codex limits
 npm run proof -- csv              one task, all three ways (uses your limits)
 npm run proof -- all alone,review every task, chosen ways
 npm run report                    compare all saved runs

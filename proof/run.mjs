@@ -39,12 +39,15 @@ export async function runOne(task, way, { open, limits = LIMITS, log } = {}) {
     try { info = await ways[way](m.agents, text) } catch (e) { error = e.message }
     const tests = score(task, work)
     git('add', '-A')
+    const diff = git('diff', '--cached', '--stat').trim().split('\n').at(-1).trim()
+    // Every task needs a change, so none means the setup failed, not the way of working.
+    if (!error && !diff) error = 'invalid run: no files were changed'
     return {
       task, way, passed: tests.filter(t => t.ok).length, total: tests.length,
       accepted: !error && !peeked && tests.every(t => t.ok),
       failed: tests.filter(t => !t.ok), error, peeked, ...info,
       seconds: Math.round(m.elapsed() / 1000), fresh: m.fresh(), ...m.total,
-      diff: git('diff', '--cached', '--stat').trim().split('\n').at(-1).trim(),
+      diff,
     }
   } finally {
     try { rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch { /* a temp folder still in use is harmless */ }

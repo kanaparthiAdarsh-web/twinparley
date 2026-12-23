@@ -1,7 +1,8 @@
 // Compares the three ways using every saved run.
 import { readFileSync } from 'node:fs'
 
-export function summarise(runs) {
+export function summarise(all) {
+  const runs = all.filter(r => !r.error?.startsWith('invalid run'))
   return Object.fromEntries([...new Set(runs.map(r => r.way))].map(way => {
     const rows = runs.filter(r => r.way === way), sum = k => rows.reduce((a, r) => a + r[k], 0)
     const ok = rows.filter(r => r.accepted).length

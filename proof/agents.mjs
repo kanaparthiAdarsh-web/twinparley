@@ -65,6 +65,8 @@ export function codexSession(cwd) {
       const last = join(dir, 'last.txt')
       const args = ['exec', '-s', 'workspace-write', '-C', cwd, '-m', MODELS.codex, '--ignore-user-config',
         '--disable', 'plugins', '--disable', 'apps', '--json', '-o', last]
+      // Without a named sandbox type, Codex on Windows quietly becomes read-only.
+      if (process.platform === 'win32') args.push('-c', 'windows.sandbox="elevated"')
       if (schema) {
         writeFileSync(join(dir, 'schema.json'), JSON.stringify(schema))
         args.push('--output-schema', join(dir, 'schema.json'))

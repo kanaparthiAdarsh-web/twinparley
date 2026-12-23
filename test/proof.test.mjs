@@ -78,6 +78,13 @@ test('each limit stops the job and the run is not accepted', async () => {
   }
 })
 
+test('a run that changes nothing is invalid and left out of the report', async () => {
+  const r = await runOne('csv', 'alone', { open: () => ({ codex: async () => ({ data: 'done', usage }) }) })
+  assert.match(r.error, /invalid run/)
+  assert.equal(r.accepted, false)
+  assert.deepEqual(summarise([r]), {})
+})
+
 test('an agent that opens the hidden tests is not accepted', async () => {
   const r = await runOne('csv', 'alone', { open: cwd => ({ async codex() { cpSync(solution('csv'), join(cwd, 'index.mjs')); return { data: '', usage, raw: 'type C:\\\\x\\\\tasks\\\\csv\\\\check.mjs' } } }) })
   assert.deepEqual([r.peeked, r.passed === r.total, r.accepted], [true, true, false])
