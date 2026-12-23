@@ -283,3 +283,17 @@ that reports it is signed in, instead of using a fixed location.
 All three passed, so this task cannot show which way is better. The two agents agreed at
 once, so the debate added cost without changing the plan. One run is too few to conclude.
 An earlier attempt was invalid because of a setup fault and is not counted.
+
+### Codex alone on all five tasks, one run each
+
+| Task | Tests passed | New tokens | Time |
+|---|---|---|---|
+| `csv` | 17/17 | 10,029 | 66 s |
+| `cache` | 12/12 | 6,563 | 87 s |
+| `repeat` | 16/16 | 15,629 | 118 s |
+| `cart` | 16/16 | 14,118 | 159 s |
+| `pool` | 17/17 | 29,411 | 270 s |
+
+Codex alone passed everything (78 of 78 tests), so a second agent had nothing to improve
+here. On small, clearly described tasks, there is no evidence yet that review or debate is
+worth its cost. These tasks cannot show whether it helps on larger or unclear work.
