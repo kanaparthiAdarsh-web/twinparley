@@ -72,7 +72,9 @@ and use the same tools: start, ask, debate, propose an action, status.
    together, once.
 3. **Debate.** For risky sections only, both answer separately, then exchange just their
    disagreements. Maximum 3 rounds. If they still disagree, you see both sides and choose.
-4. **Work.** The owner does the section. Only one agent edits files at a time.
+4. **Work.** Independent sections run together, each in its own short session with one skill
+   and its own copy of the project. It reports, closes, and stops using tokens. See
+   [skill workers](architecture.md#skill-workers).
 5. **Check.** The other agent reviews the real result, and the section's check is run.
 6. **Approve.** Anything that leaves the project folder waits for your click.
 
@@ -242,7 +244,7 @@ key that changes every run, because its buttons can start real actions.
 0. **Connection check:** done on 2026-12-23; both sides work separately. The first build
    step joins them.
 1. **Version 1, the working pair:** MCP plugin in both apps, dashboard, first questions,
-   split, debate, tryouts, small-to-top models, approvals, token counts and budget, and a
+   split, debate, parallel skill workers, tryouts, small-to-top models, approvals, token counts and budget, and a
    skill catalogue, graphs, and paste-to-install setup. Does planning, marketing copy and coding.
 2. **Version 2, break it:** browser clicking, the seven testers, load tests, adding skills by GitHub link.
 3. **Version 3, sell it:** launch playbooks, Telegram, then WhatsApp.

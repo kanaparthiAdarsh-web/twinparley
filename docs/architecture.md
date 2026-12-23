@@ -80,7 +80,7 @@ Rules that keep this safe:
 
 1. The app you typed in is the **driver**. The other is the **partner**.
 2. A partner cannot start another partner, so Claude and Codex never call each other forever.
-3. Only one agent may change files at a time.
+3. Only one agent may change the same copy of the files at a time. See Skill workers.
 4. Neither agent can approve for you, including for the other agent.
 5. Stop ends both sides.
 
@@ -113,6 +113,73 @@ and sales, automation.
 - **Codex and Claude:** both read the same skill format. Skills that need a Claude-only
   feature go to Claude; the rest work for either, with a short translation note for Codex.
 - **Trading** skills are for research, past-price tests and practice money only.
+
+## Skill workers
+
+Work is split into parts. Each part gets its own short-lived session with **one skill**. It
+opens, works, reports and closes. A closed session uses no tokens.
+
+```
+              MAIN SESSION: splits the work, reads only the reports
+                 |               |                |
+             worker 1        worker 2         worker 3        opened together
+             design skill    Postgres skill   copy skill
+                 |               |                |
+              report          report           report         6 short lines each
+                 |               |                |
+              closed          closed           closed         no more tokens
+                 +---------------+----------------+
+                                 |
+                  hub joins the changes, runs the tests
+                                 |
+                       next parts open, or done
+```
+
+| State | Meaning | Uses tokens |
+|---|---|---|
+| Waiting | Needs another part to finish first | No |
+| Working | Session is open | Yes |
+| Reporting | Sends its report | A few |
+| Closed | Finished; can be reopened once if the check fails | No |
+
+Rules:
+
+1. **Only independent parts run together.** If part B needs part A, B waits.
+2. **At most 3 workers at once** to begin with. More would reach your usage limits sooner.
+3. **Each worker has its own copy** of the project, so workers cannot overwrite each other.
+   The hub joins finished copies one at a time and runs the tests after each. If two changed
+   the same lines, the main session decides.
+4. **One skill each.** The skill's text is never loaded into the main session.
+5. **Small parts stay in the main session.** Opening a worker has a cost: about 21,000 input
+   tokens for a new Codex session and 5,300 for Claude's light model, measured here. So
+   workers mainly save **time**. They save tokens only when they keep a lot of reading out
+   of the main session.
+6. A worker has its own token and time limit, and closes when it reaches one.
+7. Workers cannot open workers, approve anything, push, publish or install.
+
+**The report** has fixed short lines, and the hub rejects anything longer:
+
+```
+done menu-page (frontend-design)
+Menu page built with 3 sections and works on phones.
+files: src/menu.html src/menu.css test/menu.test.mjs
+tests: 12/12
+problem: Prices are placeholders until the owner confirms them.
+next: Codex should check keyboard use of the menu tabs.
+```
+
+The hub fills in the files and test numbers itself from the real result, so a worker cannot
+claim tests that did not pass. Details stay in a file and are opened only if needed.
+
+**Why not binary:** AI models read text pieces, not bytes. The same report was measured with
+Claude Haiku on 2026-12-23:
+
+| Format | Tokens |
+|---|---|
+| Short lines (used) | 98 |
+| JSON | 134 |
+| Binary, compressed | 233 |
+| Binary, 0s and 1s | 721 |
 
 ## Graphs
 
