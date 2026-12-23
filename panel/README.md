@@ -26,12 +26,26 @@ back until you approve them. The check finds common tricks; it does not prove a 
 both. A plugin's own tools, hooks and panels still work only in the app it was made for.
 
 **Team work:** ask either app to "use both agents" or to "debate" something. Claude and Codex get
-separate parts, check each other, and the finished work arrives as ordinary unsaved changes. It
+separate parts, check each other, and the finished work arrives as unstaged changes. It
 needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
 
-**Your Claude Code chat in Codex:** a short copy appears in Codex under the same folder and grows
-after each answer. It stays on this computer until you write in it; then Codex sends it to OpenAI,
-like any Codex chat. Switch it off in `Customize`, `chat in Codex`.
+**Token graphs:** Open **Tokens** on the dashboard or press **Graphs** in the
+Claude Code panel. The graph shows new tokens per day for Claude and Codex
+over the last 14 days. It uses project job records in `.duo/jobs/`, including
+tokens from any solo comparison runs.
+
+**Compare:** Ask for a comparison when starting a team job. The app you typed
+in also does the whole job alone, on its normal model, in a separate copy
+from the same starting state. Its changes are never joined. This uses extra
+tokens. The result shows the percent more or fewer new tokens the team used.
+Only pairs where both runs finished count. The dashboard says "Not measured yet" before there is a usable comparison.
+
+**Your Claude Code chat in Codex:** a short copy appears in Codex under the
+same folder. It gets new messages and final answers until you continue it in
+Codex. Switch it off under `chat in Codex` in `Customize`. It stays on this
+computer until you write in it; then Codex sends it to OpenAI, like any Codex chat. The dashboard
+compares the short copy with the full chat text. Both sizes use an estimate
+of four characters per token.
 
 **Animation:** thinking, working on files, both working, and a small window when the agents
 disagree. It follows real activity.
@@ -42,10 +56,15 @@ finishes, at most once in 30 minutes. `Customize` turns it off. Codex compresses
 **Limits:** if one agent has used up its limit, the panel says the other can carry on. If both
 have, it says work stops, and when the first is back.
 
-**Install in Codex:** add this repository as a plugin marketplace, add `twinparley`, then
-approve its four hooks when Codex asks (`/hooks`). They read and update the shared memory, and tell the dashboards when Codex is working.
+**Setup:** open `panel/web/setup.html` by double-click, or ask for the twinparley setup page to see
+live checks. It has prompts to paste into Claude Code and Codex. After installing in Codex, approve the
+four plugin scripts with `/hooks`; only you can do that. Installing and removing from GitHub was tested
+in both apps on one Windows computer on 2026-12-23. The repository is private, so other people need access.
 
 Both use the project's `.duo/` folder. Mode and lead are used when
 the agents work as a team. Needs Node.
 
 The Claude and Codex logos belong to Anthropic and OpenAI. This project is not made by either.
+
+**Claude Code version:** hiding or shrinking other plugins' rows needs a version newer than 2.1.322; it is in
+2.1.354. On 2.1.322 that one choice does nothing.

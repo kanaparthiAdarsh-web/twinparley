@@ -8,13 +8,27 @@ h1{font-size:20px;margin:0}h2{font-size:16px;margin:0}p{margin:0}.soft{color:var
 .dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}button:focus-visible{outline:2px solid var(--good);outline-offset:2px}
 dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:10px 0 0}dt{color:var(--soft);font-size:13px}dd{margin:0;font-size:18px;font-weight:600}.bars{display:flex;gap:2px;height:64px;align-items:flex-end;margin-top:10px}.bars i{flex:1;background:var(--good);min-height:1px;border-radius:2px 2px 0 0}
+:root{--claude:light-dark(#c96442,#d97757);--codex:light-dark(#4a63e0,#6b8afd)}
+#tokens{min-width:0;overflow-wrap:anywhere}#tokens section,#tokens details,.token-job{margin-top:12px}#token-change{font-size:24px;font-weight:600}
+.token-line{display:flex;align-items:center;gap:6px;font-size:13px}.token-bar{display:flex;flex:none;gap:2px;height:10px}.token-bar i{min-width:0}.token-bar i:last-child{border-radius:0 4px 4px 0}
+.token-claude{background:var(--claude)}.token-codex{background:var(--codex)}.token-bar i:not([class]){background:var(--soft)}
+#token-picture svg{display:block;width:100%;height:auto}#token-picture path[fill="#d97757"]{fill:var(--claude)}#token-picture path[fill="#5f7ff0"]{fill:var(--codex)}
+#token-dates{display:flex;justify-content:space-between;gap:8px}#token-legend{margin-top:4px}#tokens summary{cursor:pointer}#tokens table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;margin-top:8px}#tokens caption{text-align:left;font-weight:600}#tokens th,#tokens td{padding:3px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 </style></head><body><main>
-<header><h1>twinparley</h1><p class="soft" id="where" aria-live="polite">Loading…</p></header>
+<header><h1>twinparley</h1><p class="soft" id="where" aria-live="polite">Loading…</p><p class="soft"><a href="/setup" style="color:inherit">Setup steps</a></p></header>
 <section class="card row" id="scene" role="status"><div></div><div><h2></h2><p class="soft"></p></div></section>
 <p id="who" class="card" role="status" hidden></p>
 <div class="two"><section class="card" id="claude"><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true">{{CLAUDE}}</svg><div><h2>Claude</h2><p class="soft state"></p></div><button class="connect" hidden>Connect</button></div><div class="limits"></div><p class="soft age"></p></section>
 <section class="card" id="codex"><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true">{{CODEX}}</svg><div><h2>Codex</h2><p class="soft state"></p></div><button class="connect" hidden>Connect</button></div><div class="limits"></div><p class="soft age"></p></section></div>
 <section class="card"><div class="row" id="mode" role="group" aria-label="Mode"><span class="soft">Mode</span></div><div class="row" id="main" role="group" aria-label="Main agent" style="margin-top:10px"><span class="soft">Main agent</span></div><p class="soft" style="margin-top:10px">Used by both apps when the agents work as a team.</p></section>
+<section class="card" id="tokens">
+<h2>Tokens</h2><p class="soft" id="token-status">Loading…</p>
+<div id="token-data" hidden>
+<section><h2>Team or one agent</h2><p id="token-change"></p><p class="soft" id="token-ask">Ask: do this job with both agents and compare it with one.</p><div id="token-compares"></div></section>
+<section><h2>Team tokens per day</h2><p id="token-no-jobs">No team jobs yet</p><div id="token-chart"><div id="token-picture"></div><div class="soft" id="token-dates"><span></span><span></span></div><p class="soft" id="token-peak"></p><div class="row" id="token-legend"><span><i class="dot token-claude"></i>Claude</span><span><i class="dot token-codex"></i>Codex</span></div></div></section>
+<section id="token-chat" hidden><h2>This chat in Codex</h2><div></div></section>
+<details><summary>Show as table</summary><div id="token-tables"></div></details>
+</div></section>
 <section class="card" id="others" hidden></section>
 </main><script>
 const $=(s,r=document)=>r.querySelector(s),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e}
@@ -33,5 +47,42 @@ async function load(){try{const s=await call('/status'),c=s.seen;$('#where').tex
 for(const id of['claude','codex'])$('.connect',$('#'+id)).onclick=()=>call('/connect/'+id,{method:'POST'}).then(r=>$('#where').textContent=r.opened?'Finish signing in on the page that opened in your browser.':'Could not open the sign-in page.').catch(failed)
 let last
 async function play(){try{const s=await call('/scene'),b=$('#scene');if(s.name!==last){last=s.name;b.firstChild.innerHTML=s.picture}$('h2',b).textContent=s.says;$('p',b).textContent=s.debate?`${s.debate.topic}. Claude: ${s.debate.claude}. Codex: ${s.debate.codex}.`:s.team||''}catch{}}
-load();play();setInterval(load,15000);setInterval(play,3000)
+const tokenNumber=n=>n.toLocaleString('en'),teamTotal=d=>d.claude+d.codex
+const tokenAgent=a=>a==='claude'?'Claude':a==='codex'?'Codex':''
+function tokenBar(label,parts,max,estimate=false){
+const box=el('div'),line=el('div',null,'token-line'),bar=el('span',null,'token-bar'),total=parts.reduce((sum,[,n])=>sum+n,0)
+bar.style.width=`calc((100% - 10ch) * ${max?total/max:0})`;bar.setAttribute('aria-hidden','true')
+for(const [a,n] of parts)if(n){const part=el('i',null,tokenAgent(a)?'token-'+a:null);part.style.flex=n+' 1 0px';bar.append(part)}
+if(bar.children.length>1)bar.style.minWidth='2px'
+line.append(bar,el('span',tokenNumber(total)));box.append(el('p',label+(estimate?' (estimate)':''),'soft'),line);return box}
+function tokenTable(name,headers,rows){
+const table=el('table'),head=table.createTHead().insertRow(),body=table.createTBody()
+table.createCaption().textContent=name
+for(const label of headers){const th=el('th',label);th.scope='col';head.append(th)}
+for(const values of rows){const row=body.insertRow();for(const value of values)row.insertCell().textContent=value}
+return table}
+async function loadTokens(){try{
+const {days,jobs,compares,chat,change,picture}=await call('/stats')
+$('#token-change').textContent=change===null?'Not measured yet':change===0?'The same':`${Math.abs(change)}% ${change>0?'more':'fewer'} tokens`
+$('#token-ask').hidden=change!==null
+const recent=compares.slice(0,5),scale=recent.reduce((max,c)=>Math.max(max,c.alone,teamTotal(c)),0)
+$('#token-compares').replaceChildren(...recent.map(c=>{const job=el('div',null,'token-job')
+job.append(el('p',c.goal),tokenBar('One agent',[[c.agent,c.alone]],scale),tokenBar('Team',[['claude',c.claude],['codex',c.codex]],scale));return job}))
+$('#token-no-jobs').hidden=jobs!==0;$('#token-chart').hidden=jobs===0
+if(jobs){
+const chart=$('#token-picture');chart.innerHTML=picture
+const dates=$('#token-dates');dates.firstElementChild.textContent=days[0].day;dates.lastElementChild.textContent=days.at(-1).day
+const peak=days.reduce((a,b)=>teamTotal(b)>teamTotal(a)?b:a)
+$('#token-peak').textContent=`Highest day was ${peak.day} with ${tokenNumber(teamTotal(peak))} tokens.`
+for(const g of chart.querySelectorAll('g[data-i]')){const d=days[g.dataset.i],title=document.createElementNS(g.namespaceURI,'title')
+title.textContent=`${d.day} · Claude ${tokenNumber(d.claude)} · Codex ${tokenNumber(d.codex)} · ${tokenNumber(teamTotal(d))} tokens total`;g.prepend(title)}
+}
+const copies=$('#token-chat');copies.hidden=chat===null
+if(chat){const max=Math.max(chat.full,chat.short);$('div',copies).replaceChildren(tokenBar('Full copy',[['codex',chat.full]],max,true),tokenBar('Short copy',[['codex',chat.short]],max,true))}
+$('#token-tables').replaceChildren(
+tokenTable('Daily tokens',['Day','Claude','Codex'],days.filter(teamTotal).map(d=>[d.day,tokenNumber(d.claude),tokenNumber(d.codex)])),
+tokenTable('Job comparisons',['Job','Day','One agent','Team','Tests'],compares.map(c=>[c.goal,c.day,[tokenAgent(c.agent),tokenNumber(c.alone)].filter(Boolean).join(' '),`Claude ${tokenNumber(c.claude)}, Codex ${tokenNumber(c.codex)}`,c.tests?'Yes':'No'])))
+$('#token-data').hidden=false;$('#token-status').hidden=true
+}catch{$('#token-status').textContent='Could not update tokens.';$('#token-status').hidden=false}}
+load();play();loadTokens();setInterval(load,15000);setInterval(play,3000);setInterval(loadTokens,60000)
 </script></body></html>

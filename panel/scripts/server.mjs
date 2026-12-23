@@ -30,11 +30,12 @@ function claudeState() {
 async function checks(project) {
   const works = (...cmd) => spawnSync(cmd[0], cmd.slice(1), { cwd: project, timeout: 10000, windowsHide: true }).status === 0
   const [codex, inCodex] = await Promise.all([codexStatus(), codexSetup(project)])
-  const plugins = json(join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'plugins', 'installed_plugins.json'))
+  const file = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'plugins', 'installed_plugins.json')
+  const plugins = existsSync(file) ? json(file) : {} // no file: nothing is installed
   return {
     node: Number(process.versions.node.split('.')[0]) >= 22, git: works('git', '--version'), project: works('git', 'rev-parse', '--git-dir'),
     claude: claudeState() === 'connected', codex: codex.state === 'connected',
-    inClaude: Object.keys(plugins?.plugins ?? {}).some(p => p.startsWith('twinparley@')),
+    inClaude: plugins && Object.keys(plugins.plugins ?? {}).some(p => p.startsWith('twinparley@')),
     inCodex: inCodex && inCodex.installed, scripts: inCodex && inCodex.scripts > 0 && inCodex.approved === inCodex.scripts,
   }
 }
@@ -153,7 +154,7 @@ function serve() {
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
     if (m.method === 'initialize' && /codex/i.test(m.params?.clientInfo?.name ?? '')) driver = 'codex'
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.5.0' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.6.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })

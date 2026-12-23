@@ -76,30 +76,24 @@ than one agent needs for a job this small, so small jobs should stay with one ag
   234,000. If the person continues that chat in Codex, it is no longer updated, so nothing is mixed.
   Text that looks like a password or key is removed, but that check cannot catch everything.
 
-Not built: tryouts, choosing a skill for a part by itself, token budgets, graphs, the setup page,
-projects without Git, and Codex chats shown in Claude Code.
+- **Compare:** only when you ask. One agent also does the whole job alone from the same start, in a copy
+  that is never joined. The result shows how many percent more or fewer new tokens the team used.
+  It costs extra. Only jobs that both sides finished are counted.
 
-## Setup: paste one thing
+Not built: tryouts, choosing a skill for a part by itself, token budgets, projects without Git, and
+Codex chats shown in Claude Code.
 
-One GitHub repo serves both apps. A trial with a dummy plugin installed the same skill and
-MCP server into both, from the same folder.
+## Setup
 
-| Where you are | What you paste |
-|---|---|
-| Terminal | `npx github:OWNER/twinparley` (installs into every app it finds) |
-| Claude Code | `/plugin marketplace add OWNER/twinparley`, then `/plugin install duo@twinparley` |
-| Codex | `codex plugin marketplace add OWNER/twinparley`, then `codex plugin add duo@twinparley` |
+One GitHub repo serves both apps: Claude Code reads `.claude-plugin/marketplace.json` and Codex reads
+`.agents/plugins/marketplace.json`. Both point to the same plugin in `panel/`.
 
-You can also paste the repo link into either chat and ask it to install; it will ask you
-before running anything. After installing, open a new session and type `duo status`.
+`panel/web/setup.html` has the steps and the prompts to paste. It opens by double-click, or from the
+dashboard with live checks: Node, Git, both sign-ins, both installs, and whether you approved the
+Codex scripts. The checks only read; they change nothing.
 
-The installer checks Node, both logins and which Codex copy works, then says in plain words
-what is missing. It shows what it will change first, never replaces your existing settings,
-and `npx github:OWNER/twinparley remove` undoes it.
-
-**Private or public:** while the repo is private, these commands work only on computers
-signed in to a GitHub account you gave access. For anyone else to paste them, the repo must
-be public. That is your decision, and it stays private until you say otherwise.
+**Private or public:** while the repo is private, the commands work only on computers signed in to a
+GitHub account you gave access. It stays private until you say otherwise.
 
 ## Two-way control
 
@@ -280,8 +274,8 @@ box. Working now: connection status, both apps' limits, `Connect`, `Customize`, 
 | Compress a chat that is 50% full when a turn ends | Built for Claude Code; Codex does this itself |
 | Mode and main agent | Used by the hub |
 | Parts of the current team job, with Stop | Built |
-| Saved-token graphs | Not built |
-| Setup page with steps and a prompt to paste into Codex | Not built |
+| Token graphs, on the dashboard and small in the panel | Built |
+| Setup page with steps, prompts to paste and live checks | Built |
 
 ## Sharing the work between both limits
 
@@ -327,18 +321,13 @@ by Git, so private work is not pushed.
 
 | Graph | What it shows |
 |---|---|
-| Tokens reduced | Percent and amount reduced, per day |
-| With and without twinparley | Two bars for the same job |
-| Claude and Codex | Tokens used by each, per day |
-| Model sizes | Share of work done by small, normal and top models |
-| Budget | Used and left |
+| Team or one agent | From Compare: percent more or fewer tokens, and both amounts for each job |
+| Team tokens per day | Claude and Codex, last 14 days, from the records in `.duo/jobs/` |
+| This chat in Codex | Size of the short copy and of a full copy; an estimate of 4 characters per token |
 
-The graphs show how much was reduced and leave out the reasons.
-
-The number is real only if there is something to compare with. So **Compare** runs the same
-job once with the driver alone and once with twinparley, and the graph uses those pairs.
-Before the first Compare it says "Not measured yet". If twinparley used more tokens, the
-graph shows the increase. Cached tokens are counted separately, because they are still used.
+The graphs show amounts and leave out the reasons. Before the first Compare they say "Not measured
+yet". If the team used more tokens, they show the increase. Tokens read again from the cache are
+recorded separately and are not in these numbers. Not built: model sizes and budget.
 
 ## Modes
 
@@ -386,9 +375,9 @@ Node only, with no extra packages.
 | Codex is stopped from writing outside the project | Tested |
 | Every catalogue skill's file exists on GitHub | Checked 2026-12-23 |
 | The skills themselves work well in Claude and Codex | Not tested |
-| Installing from GitHub and with `npx` | Not tested; needs the repo |
+| Installing and removing from GitHub, both apps | Tested on 2026-12-23 |
 | Claude and Codex working and debating through the hub | Tested with real agents; a real disagreement only with pretend agents |
-| How many tokens it reduces | Unknown until Compare has run |
+| How many tokens it reduces | None on the one job compared so far: the team used 168% more (63k and 24k). Bigger jobs are not measured |
 
 ## Later: open problems with a reward
 

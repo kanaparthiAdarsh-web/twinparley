@@ -77,3 +77,17 @@ test('the scene shows who is really working, and forgets an app that closed', ()
   assert.equal(scene(c('thinks'), x, { at: now }, now), 'conflict')
   assert.equal(scene({ pose: 'types', at: 1 }, { pose: 'works', at: 1 }, { at: 1 }, now), 'rest')
 })
+
+test('dashboard: serves the setup page, its checks and the token records, only with the key', async t => {
+  const project = mkdtempSync(join(tmpdir(), 'duo-server-'))
+  const { url, close } = await dashboard(project, { ...agents, checks: async p => ({ node: true, project: p === project, scripts: null }) })
+  t.after(close)
+  const html = await (await fetch(url + 'setup')).text()
+  assert.doesNotMatch(html, /{{\w+}}/, 'every name is filled in')
+  const headers = { 'x-key': /KEY='([0-9a-f]{32})'/.exec(html)[1] }
+  assert.deepEqual(await (await fetch(url + 'checks', { headers })).json(), { node: true, project: true, scripts: null })
+  const s = await (await fetch(url + 'stats', { headers })).json()
+  assert.deepEqual([s.jobs, s.change, s.days.length], [0, null, 14])
+  assert.match(s.picture, /^<svg/)
+  for (const path of ['checks', 'stats']) assert.equal((await fetch(url + path)).status, 403)
+})

@@ -1,8 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { Choices, Claude, Codex, Debate, Limit, Limits, Other, Preview, Team, Tiles, View } from '../types'
+import type { Choices, Claude, Codex, Debate, Limit, Limits, Other, Preview, Stats, Team, Tiles, View } from '../types'
 import { whoCanWork } from '../scripts/who.mjs'
+import { change, COLORS, columns, short } from '../scripts/chart.mjs'
 import { duo, SAYS, scene, withTeam } from '../scripts/duo.mjs'
 
 const SETTINGS = '.duo/settings.json' // the folder both agents share
@@ -34,12 +35,12 @@ const codexBusy = atom({ plugin: 'twinparley', key: 'codexBusy' } as const, null
 const debate = atom({ plugin: 'twinparley', key: 'debate' } as const, null as Debate | null)
 const preview = atom({ plugin: 'twinparley', key: 'preview' } as const, null as Preview | null)
 const team = atom({ plugin: 'twinparley', key: 'team' } as const, null as Team | null)
+const stats = atom({ plugin: 'twinparley', key: 'stats' } as const, null as Stats | null)
 const PREVIEWS: Preview[] = ['claude-thinks', 'claude-types', 'codex-works', 'together', 'conflict']
 const HANDS = ['Edit', 'Write', 'NotebookEdit', 'Bash', 'PowerShell'] // tools that change or run things
 const views = atom({ plugin: 'twinparley', key: 'views' } as const, {} as Record<string, View>)
 const VIEWS = ['figures', 'full', 'hidden'] as const
 
-const short = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n))
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 // Reads what Ponytail and Token Optimizer publish. Their fields can change with an update, so
@@ -165,6 +166,17 @@ async function shareChat($: EngineInterface) {
     if (r.exitCode !== 0) $.ui.log(`Could not show this chat in Codex: ${r.stderr.trim().slice(0, 200)}`, { to: 'debug' })
   } catch {
     // Node or Codex could not run; the panel already says so.
+  }
+}
+
+async function toggleGraphs($: EngineInterface) {
+  if (await read($, stats)) return update($, stats, () => null)
+  try {
+    const { stdout } = await $.process.run(['node', `${$.plugin.root}/scripts/stats.mjs`], { timeoutMs: 15000 })
+    const next: Stats = JSON.parse(stdout)
+    await update($, stats, () => next)
+  } catch {
+    $.ui.toast('Could not read the token records.')
   }
 }
 
@@ -356,6 +368,9 @@ export const register: Register = on => {
     const now = await $.clock.now()
     // The app knows best whether Claude is working, whatever was last noted.
     const crew = await read($, team)
+    const graphs = await read($, stats)
+    const more = graphs && change(graphs.compares)
+    const best = graphs ? Math.max(...graphs.days.map(d => d.claude + d.codex)) : 0
     const act = shown ?? scene(...withTeam(e.props.isWorking ? { pose: doing ?? 'thinks', at: now } : null, busy, crew), argue, now)
     const words = argue && !shown ? argue : { topic: 'where to keep the settings', claude: 'one file per project', codex: 'one file per person' }
     const next1 = () => PREVIEWS[(PREVIEWS.indexOf(shown as Preview) + 1) % PREVIEWS.length] ?? null
@@ -392,6 +407,7 @@ export const register: Register = on => {
                 <Text dimColor>Lead</Text>
                 {MAINS.map(m => pick(`main-${m}`, NAMES[m], picked.main === m, () => choose($, { main: m })))}
               </Box>
+              <Button key="graphs" plain label={graphs ? 'Hide graphs' : 'Graphs'} onPress={() => toggleGraphs($)} />
               <Button key="customize" plain label={custom ? 'Done' : 'Customize'} onPress={() => update($, isCustomizing, v => !v)} />
             </Box>
           </Box>
@@ -407,6 +423,18 @@ export const register: Register = on => {
             <Text dimColor={crew.state === 'working'} color={crew.state === 'done' ? 'success' : crew.state === 'working' ? undefined : 'warning'}>{crew.talking ? 'talking it over' : crew.state}</Text>
             {crew.parts.map(p => <Text key={p.name}><Text dimColor={p.state === 'waiting'} color={p.state === 'done' ? 'success' : p.state === 'failed' ? 'error' : undefined}>{p.state === 'done' ? '✓ ' : p.state === 'failed' ? '✗ ' : ''}{p.name}</Text><Text dimColor>{p.agent ? ` ${NAMES[p.agent]}` : ''}</Text></Text>)}
             {crew.state === 'working' && <Button key="stop-team" plain label="Stop" onPress={() => stopTeam($, crew.id)} />}
+          </Box>
+        )}
+        {graphs && (
+          <Box flexDirection="column" rowGap={1}>
+            {graphs.jobs > 0 && picture(columns(graphs.days), `Team tokens per day, last 14 days. Highest day ${short(best)}`, 420, 73)}
+            <Box alignItems="center" flexWrap="wrap" columnGap={2}>
+              {graphs.jobs > 0
+                ? <Text><Text color={COLORS.claude}>■</Text> Claude <Text color={COLORS.codex}>■</Text> Codex<Text dimColor>, tokens per day, highest {short(best)}</Text></Text>
+                : <Text dimColor>No team jobs yet</Text>}
+              <Text>{more === null ? <Text dimColor>Team or one agent: not measured yet</Text> : <Text>Team used <Text bold tabular>{more === 0 ? 'the same' : `${Math.abs(more)}% ${more > 0 ? 'more' : 'fewer'}`}</Text> tokens {more === 0 ? 'as' : 'than'} one agent</Text>}</Text>
+              {graphs.chat && <Text><Text dimColor>Chat in Codex about </Text><Text tabular>{short(graphs.chat.short)}</Text><Text dimColor> instead of </Text><Text tabular>{short(graphs.chat.full)}</Text></Text>}
+            </Box>
           </Box>
         )}
         {listed.length > 0 && (

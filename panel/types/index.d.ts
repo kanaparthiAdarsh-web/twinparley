@@ -9,6 +9,8 @@ export type View = 'figures' | 'full' | 'hidden'
 export type Debate = { at: number; topic: string; claude: string; codex: string }
 // The hub's current or last job, as it writes it in .duo/team.json.
 export type Team = { id: string; state: string; at: number; talking?: boolean; note: string; parts: { name: string; state: string; agent?: 'claude' | 'codex'; now?: string | null }[] }
+// Real token records, made by scripts/stats.mjs.
+export type Stats = { days: { day: string; claude: number; codex: number }[]; jobs: number; compares: { alone: number; claude: number; codex: number }[]; chat: { full: number; short: number } | null }
 export type Preview = 'claude-thinks' | 'claude-types' | 'codex-works' | 'together' | 'conflict'
 // What another plugin's own panel reports, in its own numbers.
 export type Other = { plugin: string; name: string; facts: [string, string][]; alert?: string; daily?: number[] }
@@ -27,6 +29,7 @@ declare module 'claude-code' {
       debate: Debate | null
       preview: Preview | null
       team: Team | null
+      stats: Stats | null // null while the graph is closed
       views: Record<string, View> // how each other plugin is shown
     }
   }

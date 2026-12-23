@@ -28,10 +28,6 @@ export function stats(project, { now = Date.now(), home = homedir() } = {}) {
   return { days, jobs: jobs.length, compares, chat: chat ? { full: chat.full, short: chat.short } : null }
 }
 
-/** @param {{ alone: number, claude: number, codex: number }[]} compares How much more (+) or less (-) the team used, in percent; null if never measured. */
-export function change(compares) {
-  const alone = compares.reduce((n, c) => n + c.alone, 0), team = compares.reduce((n, c) => n + c.claude + c.codex, 0)
-  return alone ? Math.round((team / alone - 1) * 100) : null
-}
+export { change } from './chart.mjs' // kept there because the panel cannot load files that read the disk
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) console.log(JSON.stringify(stats(process.cwd())))

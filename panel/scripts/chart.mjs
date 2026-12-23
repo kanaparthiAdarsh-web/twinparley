@@ -22,3 +22,9 @@ export function columns(days, width = 420, height = 72) {
   }).join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 -1 ${width} ${height + 1}">${bars}<path d="M0 ${height - 0.5}H${width}" stroke="#888" stroke-opacity=".5"/></svg>`
 }
+
+/** @param {{ alone: number, claude: number, codex: number }[]} compares How much more (+) or less (-) the team used, in percent; null if never measured. */
+export function change(compares) {
+  const alone = compares.reduce((n, c) => n + c.alone, 0), team = compares.reduce((n, c) => n + c.claude + c.codex, 0)
+  return alone ? Math.round((team / alone - 1) * 100) : null
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Set up twinparley</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f7f5,#1b1b1a);--card:light-dark(#fff,#262625);--line:light-dark(#dddcd6,#3b3b39);--text:light-dark(#1f1f1e,#f1f0ec);--soft:light-dark(#62615b,#aaa9a2);--good:light-dark(#237a4b,#4cae78);--warn:light-dark(#a86400,#e0a03c)}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;padding:20px;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}main{max-width:760px;margin:auto;display:grid;gap:16px}main>*{min-width:0}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0}p{margin:0}a{color:inherit}.soft{color:var(--soft);font-size:13px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px}.card>*{min-width:0}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.row svg{width:24px;height:24px;flex:none}svg:not(:has(*)){display:none}.num{flex:none;width:24px;height:24px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:13px;font-weight:600}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:5px 12px;cursor:pointer}:is(button,a,summary):focus-visible{outline:2px solid var(--good);outline-offset:2px}summary{cursor:pointer}
+pre,code{font:13px/1.5 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}pre{margin:0;padding:10px 12px;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+ul,ol{margin:0;padding-left:20px}.checks{list-style:none;padding:10px 0 0;border-top:1px solid var(--line)}.checks li{display:flex;gap:8px}.checks i{flex:none;width:16px;text-align:center;font-style:normal;font-weight:700}.done i,.done b{color:var(--good)}.todo i,.todo b{color:var(--warn)}
+</style></head><body><main>
+<header><h1>Set up twinparley</h1><p class="soft">twinparley lets Claude Code and Codex work as a team on your computer.</p></header>
+<p class="card" id="asfile">This page is open as a file, so it cannot check your computer. After steps 2 and 3, ask Claude Code or Codex: “Open the twinparley setup page”. That page shows what is done.</p>
+<div class="row" id="live" hidden><button id="again">Check again</button><span class="soft" id="sum" role="status">Checking…</span><a href="/">Back to the dashboard</a></div>
+
+<section class="card"><div class="row"><span class="num">1</span><h2>What you need</h2></div>
+<ul class="list"><li data-check="claude" data-todo="install Claude Code, or sign in">Claude Code, signed in</li><li data-check="codex" data-todo="install Codex, or sign in">Codex, signed in</li><li data-check="node" data-todo="install Node 22 or newer"><a href="https://nodejs.org">Node</a> 22 or newer</li><li data-check="git" data-todo="install Git"><a href="https://git-scm.com">Git</a></li></ul></section>
+
+<section class="card"><div class="row"><span class="num">2</span><svg viewBox="0 0 24 24" aria-hidden="true">{{CLAUDE}}</svg><h2>Add it to Claude Code</h2></div>
+<p>Paste this into a Claude Code chat:</p>
+<pre>Please install the twinparley plugin. Run these two commands, one after the other:
+
+claude plugin marketplace add kanaparthiAdarsh-web/twinparley
+claude plugin install twinparley@twinparley
+
+If a command fails, stop. Show me the error and explain it in plain words. Change nothing else.</pre>
+<div class="row"><button class="copy" aria-label="Copy the prompt for Claude Code">Copy</button><span class="soft" role="status"></span></div>
+<p>When Claude says it worked, open a new chat.</p>
+<ul class="list" hidden><li data-check="inClaude" data-todo="paste the prompt above">twinparley in Claude Code</li></ul></section>
+
+<section class="card"><div class="row"><span class="num">3</span><svg viewBox="0 0 24 24" aria-hidden="true">{{CODEX}}</svg><h2>Add it to Codex</h2></div>
+<p>Paste this into a Codex chat:</p>
+<pre>Please install the twinparley plugin. Run these two commands, one after the other:
+
+codex plugin marketplace add kanaparthiAdarsh-web/twinparley
+codex plugin add twinparley@twinparley
+
+On Windows, if "codex" is not found, use the newest codex.exe that works under %LOCALAPPDATA%\OpenAI\Codex\bin\*\
+
+If a command fails, stop. Show me the error and explain it in plain words. Change nothing else.</pre>
+<div class="row"><button class="copy" aria-label="Copy the prompt for Codex">Copy</button><span class="soft" role="status"></span></div>
+<ul class="list" hidden><li data-check="inCodex" data-todo="paste the prompt above">twinparley in Codex</li></ul></section>
+
+<section class="card"><div class="row"><span class="num">4</span><h2>Approve the scripts in Codex</h2></div>
+<p>Only you can do this step. Codex does not run a plugin’s scripts until you approve them.</p>
+<ol><li>Close Codex and open it again.</li><li>Type <code>/hooks</code> in a chat.</li><li>Look at the four twinparley scripts and approve them.</li></ol>
+<p>The scripts do two things: they read and update the shared notes in <code>.duo/combined.md</code>, and they show when Codex is working.</p>
+<ul class="list" hidden><li data-check="scripts" data-todo="approve them with /hooks">The scripts, approved in Codex</li></ul></section>
+
+<section class="card"><div class="row"><span class="num">5</span><h2>Try it</h2></div>
+<p>Paste one of these into a new chat, in Claude Code or Codex. Put your own words in place of the dots.</p>
+<pre>Open the twinparley dashboard</pre>
+<div class="row"><button class="copy" aria-label="Copy: open the dashboard">Copy</button><span class="soft" role="status"></span></div>
+<pre>Use both agents to build: ...</pre>
+<div class="row"><button class="copy" aria-label="Copy: use both agents">Copy</button><span class="soft" role="status"></span></div>
+<pre>Debate: should I ...?</pre>
+<div class="row"><button class="copy" aria-label="Copy: debate">Copy</button><span class="soft" role="status"></span></div>
+<p>Team work needs a project that uses Git.</p>
+<ul class="list" hidden><li data-check="project" data-todo="ask either app to set up Git in this project">This project uses Git</li></ul></section>
+
+<details class="card"><summary>Remove it, or share it</summary>
+<p style="margin-top:10px">To remove it from Claude Code, run:</p><pre>claude plugin uninstall twinparley@twinparley</pre>
+<p style="margin-top:10px">To remove it from Codex, run:</p><pre>codex plugin remove twinparley@twinparley</pre>
+<p style="margin-top:10px">The GitHub repository is private. Other people can install twinparley only if you give them access on GitHub.</p></details>
+</main><script>
+// The server fills in each {{…}} once only, so every name may appear just once in this file.
+const KEY='{{KEY}}',live=/^\w+$/.test(KEY),$=s=>document.querySelector(s),lines=[...document.querySelectorAll('[data-check]')]
+for(const b of document.querySelectorAll('.copy'))b.onclick=async()=>{
+  const pre=b.parentElement.previousElementSibling,said=b.nextElementSibling;let ok
+  said.textContent=''
+  try{await navigator.clipboard.writeText(pre.textContent);ok=true}
+  catch{getSelection().selectAllChildren(pre);try{ok=document.execCommand('copy')}catch{}}
+  said.textContent=ok?'Copied':'The text is selected. Press Ctrl+C (Mac: Cmd+C) to copy it.'
+}
+function show(r){for(const li of lines){
+  const v=r[li.dataset.check],[c,mark,word]=v===true?['done','✓','done']:v===false?['todo','○','to do']:['','?','could not check']
+  if(li.dataset.word===word)continue
+  li.dataset.word=word;li.className=c;li.label??=[...li.childNodes]
+  const i=document.createElement('i'),b=document.createElement('b'),t=document.createElement('span')
+  i.textContent=mark;i.ariaHidden='true';b.textContent=word;t.append(...li.label,': ',b,v===false?' – '+li.dataset.todo:'');li.replaceChildren(i,t)
+}}
+let busy
+async function check(byHand){
+  if(byHand)$('#sum').textContent='Checking…'
+  if(busy)return
+  busy=true
+  let says
+  try{
+    const a=await fetch('/checks',{headers:{'x-key':KEY},signal:AbortSignal.timeout(90000)})
+    if(!a.ok)throw Error()
+    const r=await a.json();show(r);says=lines.filter(l=>r[l.dataset.check]===true).length+' of '+lines.length+' done'
+  }catch{show({});says='Could not check. The chat that opened this page may be closed. Ask for the twinparley setup page again.'}
+  busy=false
+  if($('#sum').textContent!==says)$('#sum').textContent=says // unchanged text is not read out again
+}
+if(live){
+  $('#asfile').hidden=true;$('#live').hidden=false;for(const u of document.querySelectorAll('.list')){u.hidden=false;u.className='checks'}
+  $('#again').onclick=()=>check(true);check();setInterval(check,20000)
+}
+</script></body></html>

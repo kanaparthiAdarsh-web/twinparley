@@ -1,12 +1,22 @@
 # twinparley
 
-Two AI agents, Claude and Codex, that work on the same problem, question each other, and
-stop when they agree. This repo currently holds the **proof**: a test of whether two agents
-really do better than one, before the full product is built.
+twinparley lets Claude Code and Codex work together in a Git project. See the
+[panel guide](panel/README.md) for setup, team jobs, and token graphs.
+The dashboard shows 14 days of team token use. Ask for Compare to measure the
+team against a solo run. This uses extra tokens. In the first real
+comparison, a small two-part job, the team used 168% more tokens than Codex alone
+(63k and 24k), and both passed the tests. Keep small jobs with one agent.
+
+Claude Code uses `.claude-plugin/marketplace.json` and Codex uses
+`.agents/plugins/marketplace.json`. Both point to the same plugin.
+Installing from GitHub was tested in both. Start with the setup page, `panel/web/setup.html`.
+
+This repo also holds a separate experiment that tests how two agents work
+together on small coding tasks.
 
 ## The test
 
-Codex (`gpt-6.2-sol`) always writes the code. Claude (`claude-sonnet-5-6`) only reads.
+By default, Codex (`gpt-6.2-sol`) writes the code and Claude (`claude-sonnet-5-6`) reviews it.
 
 | Way | What happens |
 |---|---|
@@ -30,6 +40,8 @@ npm run report                    compare all saved runs
 
 ## Safety
 
+These limits apply to the experiment.
+
 - Agents work on a throwaway copy in the temp folder, never on this repo.
 - Codex can write only in its own work folder and temp folders. Claude has no write or command tools.
 - The finished code is tested with file writes and other programs switched off.
@@ -40,4 +52,4 @@ npm run report                    compare all saved runs
 ## Plans
 
 [Design](docs/design.md), [architecture](docs/architecture.md) and
-[skill catalogue](docs/skill-catalogue.md) describe the full product.
+[skill catalogue](docs/skill-catalogue.md) cover the design, the current code, and the skills.

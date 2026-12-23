@@ -51,7 +51,7 @@ export async function appServer(exe, env = {}) {
   const heard = (method, ms) => timed(w => told.push({ method, ...w }), ms)
   const close = () => { child.kill() }
   try {
-    await call('initialize', { clientInfo: { name: 'twinparley', version: '0.5.0' }, capabilities: { experimentalApi: true } })
+    await call('initialize', { clientInfo: { name: 'twinparley', version: '0.6.0' }, capabilities: { experimentalApi: true } })
   } catch (e) { close(); throw e }
   write({ method: 'initialized' })
   return { call, heard, close }

@@ -159,3 +159,22 @@ test('a team job shows its parts and can be stopped', async ($, on) => {
   await ui.unmount()
   expect(wrote.replaceAll('\\', '/')).toContain('.duo/jobs/j1/stop')
 })
+
+test('graphs open on a press, show more as more, and close again', async ($, on) => {
+  mock.clock(on)
+  const days = [{ day: '2026-12-22', claude: 0, codex: 0 }, { day: '2026-12-23', claude: 1000, codex: 3000 }]
+  let kept: unknown = null, answer = { days, jobs: 1, compares: [{ alone: 2000, claude: 1000, codex: 3000 }], chat: null } as any
+  on('state.get', (_, e) => ({ value: { version: 1, value: (e.key as string) === 'stats' ? kept : undefined } }))
+  on('state.set', (_, e) => { if ((e.key as string) === 'stats') kept = e.value; return { value: { isSet: true, version: 2 } } })
+  on('process.run', () => ({ value: { exitCode: 0, stdout: JSON.stringify(answer), stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  const press = async () => { const ui = await $.ui.mount({ ...BAND, surface: 'desktop' }); await ui.press({ key: 'graphs' }); await ui.unmount() }
+  const has = async (text: RegExp) => { const ui = await $.ui.mount({ ...BAND, surface: 'desktop' }); const f = await ui.find({ type: 'Text', text }); await ui.unmount(); return Boolean(f) }
+  await press()
+  expect(await has(/100% more/)).toBe(true)
+  await press()
+  expect(kept).toBe(null)
+  answer = { days, jobs: 0, compares: [], chat: null }
+  await press()
+  expect(await has(/No team jobs yet/)).toBe(true)
+  expect(await has(/not measured yet/)).toBe(true)
+})
