@@ -1,9 +1,30 @@
 # twinparley panel
 
-A panel above the Claude Code message box. It shows whether Claude and Codex are connected,
-how much of each 5-hour and weekly limit is used, and lets you choose the mode and the main
-agent. Choices are saved in `.duo/settings.json` in the project. Reading the limits makes no
-model call. `Customize` picks what is shown; `/twinparley` hides or shows the panel.
+Shows Claude and Codex side by side: whether each is connected, how much of its 5-hour and
+weekly limit is used, the mode and the main agent. Reading the limits makes no model call.
 
-This is a preview: the mode and main agent are saved, but nothing acts on them yet.
-Needs Node. Codex is looked for on PATH and in the Codex desktop app's folder on Windows.
+- **Claude Code:** a small panel above the message box. It also shows the figures of Ponytail
+  and Token Optimizer if they are installed; `Open` brings their own panels back. Panels of
+  other plugins are left as they are. `/twinparley` hides or shows it.
+- **Codex:** Codex does not let plugins draw a panel, so the same information is a small page
+  for its in-app browser. Say "open the twinparley dashboard". The page is served on this
+  computer only, while that Codex session is open.
+
+**Shared memory:** in Git projects, `.duo/combined.md` gets one line after every turn that
+changed files: when, which agent, which files, and the first sentence of its answer. A script
+writes it, so no agent can forget and it uses no tokens. Both agents are told to read it first.
+If both work at the same moment, a change can be credited to the wrong agent.
+
+**Compressing:** in Claude Code, a chat that is at least 50% full is compressed when a turn
+finishes, at most once in 30 minutes. `Customize` turns it off. Codex compresses by itself.
+
+**Limits:** if one agent has used up its limit, the panel says the other can carry on. If both
+have, it says work stops, and when the first is back.
+
+**Install in Codex:** add this repository as a plugin marketplace, add `twinparley`, then
+approve its two hooks when Codex asks (`/hooks`). They read and update the shared memory.
+
+Both use the project's `.duo/` folder. This is a preview: the mode and main agent are saved,
+but nothing acts on them yet. Needs Node.
+
+The Claude and Codex logos belong to Anthropic and OpenAI. This project is not made by either.

@@ -2,21 +2,21 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
-const bin = join(process.env.LOCALAPPDATA ?? '', 'OpenAI', 'Codex', 'bin')
-const copies = existsSync(bin) ? readdirSync(bin).map(d => join(bin, d, 'codex.exe')).filter(existsSync) : []
-const tried = ['codex', ...copies].map(exe => ({
-  exe, r: spawnSync(exe, ['login', 'status'], { encoding: 'utf8', timeout: 15000, windowsHide: true }),
-})).filter(t => !t.r.error)
-const signedIn = tried.find(t => t.r.status === 0)
-// An old copy can fail for other reasons, so only this message means "signed out".
-const signedOut = tried.find(t => /not logged in/i.test(t.r.stdout + t.r.stderr))
 const none = { fiveHour: null, week: null }
 
-if (process.argv[2] === 'login') {
-  const exe = (signedOut ?? signedIn)?.exe
-  if (!exe) process.exit(1)
-  process.exit(spawnSync(exe, ['login'], { stdio: 'ignore', timeout: 300000 }).status ?? 1)
+function find() {
+  const bin = join(process.env.LOCALAPPDATA ?? '', 'OpenAI', 'Codex', 'bin')
+  const copies = existsSync(bin) ? readdirSync(bin).map(d => join(bin, d, 'codex.exe')).filter(existsSync) : []
+  const tried = ['codex', ...copies].map(exe => ({
+    exe, r: spawnSync(exe, ['login', 'status'], { encoding: 'utf8', timeout: 15000, windowsHide: true }),
+  })).filter(t => !t.r.error)
+  return {
+    signedIn: tried.find(t => t.r.status === 0)?.exe,
+    // An old copy can fail for other reasons, so only this message means "signed out".
+    signedOut: tried.find(t => /not logged in/i.test(t.r.stdout + t.r.stderr))?.exe,
+  }
 }
 
 function limits(exe) {
@@ -49,6 +49,22 @@ function limits(exe) {
   })
 }
 
-console.log(JSON.stringify(signedIn
-  ? { state: 'connected', limits: await limits(signedIn.exe) }
-  : { state: signedOut ? 'signed-out' : 'missing', limits: none }))
+export async function codexStatus() {
+  const { signedIn, signedOut } = find()
+  return signedIn
+    ? { state: 'connected', limits: await limits(signedIn) }
+    : { state: signedOut ? 'signed-out' : 'missing', limits: none }
+}
+
+// Opens Codex's own sign-in page. The person signs in there; nothing passes through here.
+export function codexLogin() {
+  const { signedIn, signedOut } = find()
+  const exe = signedOut ?? signedIn
+  if (exe) spawn(exe, ['login'], { stdio: 'ignore', windowsHide: true, timeout: 300000 }).on('error', () => {})
+  return Boolean(exe)
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (process.argv[2] === 'login') process.exitCode = codexLogin() ? 0 : 1
+  else console.log(JSON.stringify(await codexStatus()))
+}

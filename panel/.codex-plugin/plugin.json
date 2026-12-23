@@ -1,0 +1,1 @@
+{ "name": "twinparley", "version": "0.2.0", "description": "Claude and Codex side by side: connection, limits, mode and main agent.", "mcpServers": "./codex-mcp.json", "skills": "./codex-skills/", "hooks": "./codex-hooks.json" }

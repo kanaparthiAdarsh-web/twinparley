@@ -1,0 +1,1 @@
+{ "name": "twinparley", "interface": { "displayName": "twinparley" }, "plugins": [{ "name": "twinparley", "source": { "source": "local", "path": "./panel" }, "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" }, "category": "Productivity" }] }

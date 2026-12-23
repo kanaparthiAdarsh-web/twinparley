@@ -221,8 +221,11 @@ box. Working now: connection status, both apps' limits, `Connect`, `Customize`, 
 | Green dot for each agent | Working |
 | `Connect` opens Codex's own sign-in in the browser. You sign in; no password passes through us | Built; the sign-in itself is not tested, because Codex is already signed in |
 | Limits, chat context and cost | Working |
+| Figures from Ponytail and Token Optimizer, their panels folded away | Working; other plugins' panels are left whole |
+| Codex: the same dashboard as a page in its in-app browser | Built; Codex does not let plugins draw panels yet |
+| Shared memory `.duo/combined.md`, written by a script after each turn | Built for both apps |
+| Compress a chat that is 50% full when a turn ends | Built for Claude Code; Codex does this itself |
 | Mode and main agent | Saved only; the hub will act on them |
-| Two characters talking | Drawn; they move while Claude works. Real debate turns come with the hub |
 | Sessions, workers, tools and saved-token graphs | Come with the hub |
 | Setup page with steps and a prompt to paste into Codex | Comes with the hub, since the prompt has to install it |
 
@@ -236,6 +239,14 @@ the plans differ in size.
 2. Each agent has a queue. If it is busy, the part waits. It is not started twice.
 3. Before a part starts, the hub checks that enough of the limit is left. If not, the part
    moves to the other agent, or waits for the reset time shown on the panel.
+   | State | What happens |
+   |---|---|
+   | Claude used up (5-hour or weekly) | Codex carries on alone; its work waits for review |
+   | Codex used up | Claude carries on; parts that need commands wait |
+   | Both used up | Work stops, progress is saved, and the panel shows who is back first |
+   | A limit cannot be read | Shown as unknown; never treated as used up |
+
+   The panel shows this now. The hub will do the switching. It never buys extra usage.
 4. Progress is saved after every part, so if a session does stop early, the next one
    continues from the last finished part instead of starting again.
 
@@ -246,6 +257,8 @@ Both agents use `.duo/` in the project, so neither has to be sent the whole conv
 ```
 .duo/
   settings.json          mode and main agent
+  combined.md            shared memory: decisions, and the newest 40 changes
+  combined-old.md        older changes, not read by default
   jobs/<date>-<name>/    one folder per job, never reused
     plan.md              agreed plan and decisions
     reports/             six-line report from each part
