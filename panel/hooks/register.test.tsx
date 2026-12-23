@@ -145,3 +145,17 @@ test('the picture follows real work: thinking, then typing while a tool runs, th
   await clock.settle()
   expect(await alt(true)).toBe('Claude is thinking')
 })
+
+test('a team job shows its parts and can be stopped', async ($, on) => {
+  mock.clock(on)
+  const job = { id: 'j1', state: 'working', at: 0, note: '', parts: [{ name: 'menu', state: 'done', agent: 'codex' }, { name: 'prices', state: 'working', agent: 'claude', now: 'claude' }] }
+  on('state.get', (_, e) => ({ value: { version: 1, value: (e.key as string) === 'team' ? job : undefined } }))
+  let wrote = ''
+  on('fs.write', (_, e) => { wrote = (e as any).path; return { value: undefined } as any })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /menu/ })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /prices/ })).toBeTruthy()
+  await ui.press({ key: 'stop-team' })
+  await ui.unmount()
+  expect(wrote.replaceAll('\\', '/')).toContain('.duo/jobs/j1/stop')
+})

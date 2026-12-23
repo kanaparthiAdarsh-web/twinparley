@@ -8,7 +8,8 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { codexLogin, codexStatus } from './codex.mjs'
 import { find, line, open as openSkill } from './skills.mjs'
-import { duo, SAYS, scene } from './duo.mjs'
+import { duo, SAYS, scene, withTeam } from './duo.mjs'
+import { current, goOn, report, start, stop } from './hub.mjs'
 import { whoCanWork } from './who.mjs'
 import { CLAUDE, CODEX } from '../hooks/logos.mjs'
 
@@ -60,8 +61,8 @@ export function dashboard(project, agents = { codexStatus, claudeState }) {
       }
       if (req.method === 'GET' && req.url === '/scene') {
         const part = name => json(join(shared, name)), debate = part('debate.json')
-        const name = scene(part('busy-claude.json'), part('busy-codex.json'), debate, Date.now())
-        return reply(200, { name, says: SAYS[name], picture: duo(name, 144), debate: name === 'conflict' ? debate : null })
+        const name = scene(...withTeam(part('busy-claude.json'), part('busy-codex.json'), current(project)), debate, Date.now())
+        return reply(200, { name, team: current(project) && report(current(project)), says: SAYS[name], picture: duo(name, 144), debate: name === 'conflict' ? debate : null })
       }
       if (req.method === 'POST' && req.url === '/choose') {
         let body = ''
@@ -101,6 +102,19 @@ const TOOLS = [{
   description: 'Read one skill found with find_skill. Open only the one that fits the job.',
   inputSchema: text({ id: { type: 'string' }, user_approved: { type: 'boolean', description: 'True only if the user approved this held skill in the chat' } }, ['id']),
 }, {
+  name: 'team_start',
+  description: 'Let Claude and Codex work as a team on this project, in the background. Give 1 to 12 parts; parts that do not need each other run at the same time, each in its own copy, then get tested, checked by the other agent and joined. Without parts, both agents debate the goal and return one answer. Use it when the user asks for both agents, or the job has separate, sizeable parts. It opens new sessions that cost tokens, so do small jobs yourself. Then call team_status.',
+  inputSchema: text({
+    project: { type: 'string', description: 'Full path of the open project folder' },
+    goal: { type: 'string', description: 'The whole job, or the question to debate' },
+    parts: { type: 'array', items: text({ name: { type: 'string', description: 'Short, like menu-page' }, task: { type: 'string', description: 'Everything the worker must know; it cannot see this chat' }, after: { type: 'array', items: { type: 'string' }, description: 'Parts that must finish first' }, skill: { type: 'string', description: 'Id from find_skill, if one fits' } }, ['name', 'task']) },
+    test: { type: 'string', description: 'Command that must pass, such as npm test' },
+  }, ['project', 'goal']),
+}, {
+  name: 'team_status',
+  description: 'Waits for the team job, then gives a short report. Call again while it says working. Tell the user the result, open problems and questions. Never settle a disagreement for the user.',
+  inputSchema: text({ project: { type: 'string' }, action: { type: 'string', enum: ['wait', 'stop', 'continue'], description: 'continue: run the unfinished parts again' } }, ['project']),
+}, {
   name: 'dashboard',
   description: 'Opens the twinparley dashboard: Claude and Codex connection, 5-hour and weekly limits, mode and main agent. Returns a local address; open it in the in-app browser beside the chat.',
   inputSchema: text({ project: { type: 'string', description: 'Full path of the project folder that is open' } }, ['project']),
@@ -108,6 +122,7 @@ const TOOLS = [{
 
 function serve() {
   const open = new Map()
+  let driver = 'claude'
   const send = o => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...o }) + '\n')
   const lines = createInterface({ input: process.stdin })
   lines.on('close', () => process.exit(0))
@@ -115,7 +130,8 @@ function serve() {
     let m
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.4.0' } } })
+    if (m.method === 'initialize' && /codex/i.test(m.params?.clientInfo?.name ?? '')) driver = 'codex'
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.5.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
@@ -127,6 +143,17 @@ function serve() {
       const given = args.project
       if (typeof given !== 'string' || !isAbsolute(given) || !statSync(given).isDirectory()) throw new Error('project must be the full path of an existing folder')
       const project = resolve(given)
+      if (m.params.name === 'team_start') {
+        const job = start(project, args, driver)
+        return say(`Started (mode ${job.mode}, lead ${job.lead}). Call team_status with this project to wait for the result.`)
+      }
+      if (m.params.name === 'team_status') {
+        if (args.action === 'continue') goOn(project)
+        if (args.action === 'stop' && !stop(project)) return say('Nothing is running.')
+        // Codex gives a tool one minute, so this answers earlier and is called again.
+        for (const end = Date.now() + 50000; current(project)?.state === 'working' && Date.now() < end;) await new Promise(ok => setTimeout(ok, 500))
+        return say(report(current(project)))
+      }
       if (!open.has(project)) open.set(project, await dashboard(project))
       say(`Dashboard: ${open.get(project).url}\nOpen this address in the in-app browser. It works while this session is open.`)
     } catch (e) {

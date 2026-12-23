@@ -19,34 +19,55 @@ function find() {
   }
 }
 
-function limits(exe) {
-  return new Promise(resolve => {
-    const child = spawn(exe, ['app-server'], { windowsHide: true })
-    const finish = v => { clearTimeout(timer); child.kill(); resolve(v) }
-    const timer = setTimeout(() => finish(none), 15000)
-    const send = o => child.stdin.write(JSON.stringify(o) + '\n')
-    child.on('error', () => finish(none))
-    child.stdin.on('error', () => {})
-    let buffer = ''
-    child.stdout.setEncoding('utf8').on('data', d => {
-      const lines = (buffer += d).split('\n')
-      buffer = lines.pop()
-      for (const l of lines) {
-        let m
-        try { m = JSON.parse(l) } catch { continue }
-        if (m.id === 1) { send({ method: 'initialized' }); send({ id: 2, method: 'account/rateLimits/read' }) }
-        if (m.id === 2) {
-          const all = [m.result?.rateLimits?.primary, m.result?.rateLimits?.secondary].filter(Boolean)
-          const pick = mins => {
-            const w = all.find(w => w.windowDurationMins === mins)
-            return w ? { used: w.usedPercent, resetsAt: w.resetsAt * 1000 } : null
-          }
-          finish({ fiveHour: pick(300), week: pick(10080) })
-        }
+// Talks to Codex's own local server. No model call is made.
+export async function appServer(exe, env = {}) {
+  const child = spawn(exe, ['app-server'], { windowsHide: true, env: { ...process.env, ...env } })
+  const waiting = new Map(), told = []
+  let id = 0, buffer = '', gone
+  const fail = e => { gone = e; for (const w of [...waiting.values(), ...told]) w.no(e) }
+  child.on('error', fail).on('close', () => fail(new Error('Codex closed')))
+  child.stdin.on('error', () => {})
+  child.stderr.resume()
+  child.stdout.setEncoding('utf8').on('data', d => {
+    const lines = (buffer += d).split('\n')
+    buffer = lines.pop()
+    for (const l of lines) {
+      let m
+      try { m = JSON.parse(l) } catch { continue }
+      if (m.method) { for (const t of told) if (t.method === m.method) t.ok(m.params) } else if (waiting.has(m.id)) {
+        const w = waiting.get(m.id)
+        waiting.delete(m.id)
+        if (m.error) w.no(new Error(m.error.message)); else w.ok(m.result)
       }
-    })
-    send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'twinparley', version: '0.1.0' } } })
+    }
   })
+  const timed = (start, ms = 15000) => new Promise((ok, no) => {
+    if (gone) return no(gone)
+    const timer = setTimeout(() => no(new Error('Codex did not answer')), ms)
+    start({ ok: v => { clearTimeout(timer); ok(v) }, no: e => { clearTimeout(timer); no(e) } })
+  })
+  const write = o => child.stdin.write(JSON.stringify(o) + '\n')
+  const call = (method, params) => timed(w => { waiting.set(++id, w); write({ id, method, params }) })
+  const heard = (method, ms) => timed(w => told.push({ method, ...w }), ms)
+  const close = () => { child.kill() }
+  try {
+    await call('initialize', { clientInfo: { name: 'twinparley', version: '0.5.0' }, capabilities: { experimentalApi: true } })
+  } catch (e) { close(); throw e }
+  write({ method: 'initialized' })
+  return { call, heard, close }
+}
+
+async function limits(exe) {
+  let server
+  try {
+    server = await appServer(exe)
+    const { rateLimits } = await server.call('account/rateLimits/read')
+    const pick = mins => {
+      const w = [rateLimits?.primary, rateLimits?.secondary].find(w => w?.windowDurationMins === mins)
+      return w ? { used: w.usedPercent, resetsAt: w.resetsAt * 1000 } : null
+    }
+    return { fiveHour: pick(300), week: pick(10080) }
+  } catch { return none } finally { server?.close() }
 }
 
 export async function codexStatus() {

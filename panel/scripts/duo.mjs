@@ -6,6 +6,13 @@ const STALE = 30 * 60000 // an app that was closed in the middle of work never s
 /** @typedef {{ pose?: string, at?: number } | null} Busy */
 /** @typedef {'rest' | 'claude-thinks' | 'claude-types' | 'codex-works' | 'together' | 'conflict'} Scene */
 
+/** Workers of the hub count as their agent working. @typedef {{ state?: string, at?: number, talking?: boolean, parts?: { now?: string | null }[] } | null} Team
+ * @param {Busy} claude @param {Busy} codex @param {Team} team @returns {[Busy, Busy]} */
+export function withTeam(claude, codex, team) {
+  const has = (/** @type {string} */ a) => team?.state === 'working' && (team.talking || team.parts?.some(p => p.now === a))
+  return [has('claude') ? { pose: 'types', at: team?.at } : claude, has('codex') ? { pose: 'works', at: team?.at } : codex]
+}
+
 /** @param {Busy} claude @param {Busy} codex @param {{ at?: number } | null} debate @param {number} now @returns {Scene} */
 export function scene(claude, codex, debate, now) {
   const fresh = (/** @type {{ at?: number } | null} */ x) => typeof x?.at === 'number' && now - x.at < STALE

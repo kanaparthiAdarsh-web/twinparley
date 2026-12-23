@@ -1,0 +1,385 @@
+// The hub: runs one team job in the background. The app you typed in splits the work; the hub gives each
+// part to Claude or Codex, tests it, lets the other one check it, and joins it. "node hub.mjs <project> <id>".
+import { spawn } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { claudeSession, codexSession, findCodex, isLimit, run, stopAll } from './agents.mjs'
+import { codexStatus } from './codex.mjs'
+import { openCopies } from './copies.mjs'
+import { talkItOver } from './debate.mjs'
+import { log, read as memory } from './memory.mjs'
+import { open as openSkill } from './skills.mjs'
+import { whoCanWork } from './who.mjs'
+
+export const MODELS = {
+  claude: ['claude-haiku-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6'],
+  codex: ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.3-astra'],
+}
+export const SIZES = ['small', 'normal', 'top']
+const NAME = { claude: 'Claude', codex: 'Codex' }, OTHER = { claude: 'codex', codex: 'claude' }
+const AT_ONCE = 3, TRIES = 3, MINUTES = 10
+const obj = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false })
+const str = { type: 'string' }
+const REPORT = obj({ summary: str, problem: str })
+const REVIEW = obj({ findings: { type: 'array', items: obj({ problem: str, example: str }) } })
+const NONE = { fiveHour: null, week: null }
+
+const json = path => { try { return JSON.parse(readFileSync(path, 'utf8')) } catch { return null } }
+const cut = (t, n) => (t.length > n ? t.slice(0, n - 3) + '...' : t)
+const save = (path, value) => {
+  writeFileSync(path + '.new', JSON.stringify(value, null, 1))
+  for (let i = 0; ; i++) {
+    try { return renameSync(path + '.new', path) } catch (e) {
+      if (i > 20) throw e // on Windows a reader can hold the file for a moment
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25)
+    }
+  }
+}
+const duoDir = project => join(project, '.duo')
+const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
+
+export function current(project) {
+  const job = json(join(duoDir(project), 'team.json'))
+  if (job?.state === 'working' && !(job.pid && alive(job.pid)) && Date.now() - job.at > 5000) return { ...job, state: 'stopped', note: 'The hub was closed before it finished.' }
+  return job
+}
+
+export function settings(project) {
+  const s = json(join(duoDir(project), 'settings.json'))
+  return { mode: ['off', 'light', 'full', 'ultra'].includes(s?.mode) ? s.mode : 'full', lead: ['claude', 'codex', 'both'].includes(s?.main) ? s.main : 'both' }
+}
+
+export function newJob(project, { goal, parts = [], test }, driver = 'claude') {
+  const { mode, lead } = settings(project)
+  if (mode === 'off') throw new Error('twinparley is off in this project. Do the work alone, or the user can choose another mode in the panel.')
+  if (typeof goal !== 'string' || !goal.trim()) throw new Error('goal is empty')
+  if (!Array.isArray(parts) || parts.length > 12) throw new Error('give at most 12 parts')
+  const names = parts.map(p => p.name)
+  for (const [i, p] of parts.entries()) {
+    if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(p.name ?? '') || names.indexOf(p.name) !== i) throw new Error('each part needs its own short name of small letters, digits and hyphens')
+    if (typeof p.task !== 'string' || !p.task.trim()) throw new Error(`part ${p.name} has no task`)
+    if (!(p.after ?? []).every(a => names.indexOf(a) >= 0 && names.indexOf(a) < i)) throw new Error(`part ${p.name}: "after" may only name parts listed before it`)
+  }
+  if (current(project)?.state === 'working') throw new Error('A team job is already running here. Wait for it with team_status, or stop it.')
+  const at = Date.now()
+  return { id: new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, '-'), goal, test: test || null, mode, lead, driver, state: 'working', at, started: at, pid: 0, note: '', tokens: { claude: 0, codex: 0 },
+    parts: parts.map(p => ({ name: p.name, task: p.task, after: p.after ?? [], skill: p.skill ?? null, state: 'waiting' })) }
+}
+
+export function start(project, ask, driver) {
+  const job = newJob(project, ask, driver)
+  launch(project, job)
+  return job
+}
+
+// Runs the unfinished parts of a job that was stopped or ran out of limits.
+export function goOn(project) {
+  const job = current(project)
+  if (!job || job.state === 'working') throw new Error(job ? 'It is still running.' : 'There is no team job here.')
+  if (settings(project).mode === 'off') throw new Error('twinparley is off in this project.')
+  for (const p of job.parts) if (p.state !== 'done') Object.assign(p, { state: 'waiting', now: null, note: '' })
+  Object.assign(job, { state: 'working', note: '', at: Date.now() })
+  launch(project, job)
+  return job
+}
+
+function launch(project, job) {
+  const dir = join(duoDir(project), 'jobs', job.id)
+  mkdirSync(dir, { recursive: true })
+  if (!existsSync(join(duoDir(project), '.gitignore'))) writeFileSync(join(duoDir(project), '.gitignore'), '*\n')
+  rmSync(join(dir, 'stop'), { force: true })
+  job.pid = 0 // the hub writes its own number when it starts
+  save(join(dir, 'job.json'), job)
+  save(join(duoDir(project), 'team.json'), job)
+  // It runs on its own, so it finishes even if the chat that started it is closed.
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), project, job.id], { cwd: project, detached: true, stdio: 'ignore', windowsHide: true })
+  child.on('error', () => {})
+  child.unref()
+}
+
+export function stop(project) {
+  const job = current(project)
+  if (job?.state !== 'working') return false
+  writeFileSync(join(duoDir(project), 'jobs', job.id, 'stop'), '')
+  return true
+}
+
+export function report(job) {
+  if (!job) return 'There is no team job in this project yet.'
+  const k = n => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
+  const lines = [`${job.state}: ${cut(job.goal, 100)}`]
+  if (job.parts.length) lines[0] += ` (${job.parts.filter(p => p.state === 'done').length} of ${job.parts.length} parts done)`
+  if (job.talk) lines.push(job.talk.agreed ? `Both agreed${job.talk.rounds ? ` after ${job.talk.rounds} round(s)` : ' at once'}: ${job.talk.answer}` : `They still disagree after ${job.talk.rounds} rounds. The user decides.\n${NAME[job.talk.lead]}: ${job.talk.answer}\n${NAME[OTHER[job.talk.lead]]}: ${job.talk.objection}`)
+  for (const p of job.parts) {
+    lines.push(`${p.state} ${p.name}${p.agent ? ` (${NAME[p.agent]}, ${SIZES[p.size]})` : ''}${p.summary ? `: ${p.summary}` : ''}`)
+    if (p.files) lines.push(`  files: ${p.files.slice(0, 12).join(', ')}${p.files.length > 12 ? ` and ${p.files.length - 12} more` : ''}. tests: ${p.tests}. check: ${p.check}.`)
+    if (p.problem) lines.push(`  problem: ${p.problem}`)
+    if (p.note) lines.push(`  note: ${p.note}`)
+  }
+  if (job.joined) lines.push(`all joined: tests ${job.joined}`)
+  if (job.note) lines.push(job.note)
+  lines.push(`new tokens: Claude ${k(job.tokens.claude)}, Codex ${k(job.tokens.codex)}`)
+  return lines.join('\n')
+}
+
+class NobodyLeft extends Error {}
+class Stopped extends Error {}
+
+// Everything outside is passed in, so tests can use pretend agents that cost nothing.
+export const real = {
+  session: (agent, cwd, write) => (agent === 'claude' ? claudeSession : codexSession)(cwd, { write }),
+  async limits(project) {
+    const codex = await codexStatus(), seen = json(join(duoDir(project), 'claude.json'))
+    return { claude: seen?.limits ?? NONE, codex: codex.limits, missing: codex.state === 'connected' ? [] : ['codex'] }
+  },
+  // Agent-written code runs in Codex's sandbox: it can write only in its own copy.
+  async test(cwd, command) {
+    const shell = process.platform === 'win32' ? ['cmd', '/d', '/s', '/c', command] : ['sh', '-c', command]
+    let exe
+    try { exe = findCodex() } catch { return { ok: null, tail: 'not run, because the sandbox comes with Codex' } }
+    try {
+      const r = await run(exe, ['sandbox', '-c', 'sandbox_mode="workspace-write"', '-c', 'windows.sandbox="elevated"', '--', ...shell], { cwd, timeoutMs: 5 * 60000 })
+      return { ok: r.code === 0, tail: `${r.out}\n${r.err}`.trim().slice(-2500) }
+    } catch (e) { return { ok: false, tail: e.message } }
+  },
+  skill: id => openSkill(id),
+}
+
+export async function work(project, job, use = real) {
+  const dir = join(duoDir(project), 'jobs', job.id), clash = join(duoDir(project), 'debate.json')
+  mkdirSync(dir, { recursive: true })
+  const note = () => { job.at = Date.now(); save(join(dir, 'job.json'), job); save(join(duoDir(project), 'team.json'), job) }
+  const usedUp = {} // agent -> true when it said so itself in this job
+  const load = { claude: 0, codex: 0 } // parts each one has now
+  let halted = false
+  const watch = setInterval(() => { if (!halted && existsSync(join(dir, 'stop'))) { halted = true; stopAll() } }, 500)
+  // Something is written every few minutes, so the panels know the hub is alive.
+  const beat = setInterval(note, 60000)
+
+  let seen, seenAt = 0
+  async function free() {
+    if (Date.now() - seenAt > 60000) { seen = await use.limits(project); seenAt = Date.now() }
+    const l = seen
+    const { can, back } = whoCanWork(l.claude, l.codex, Date.now())
+    const tight = x => Math.max(x.fiveHour?.used ?? 0, x.week?.used ?? 0)
+    return { can: can.filter(a => !usedUp[a] && !l.missing.includes(a)), back, used: { claude: tight(l.claude), codex: tight(l.codex) } }
+  }
+  // The chosen lead, or with "both" the one with less to do, then the one with more limit left.
+  let choosing = Promise.resolve()
+  const choose = (not, take = false) => (choosing = choosing.catch(() => {}).then(() => pick(not, take)))
+  async function pick(not, take) {
+    const { can, used, back } = await free()
+    const left = can.filter(a => a !== not)
+    if (!left.length) throw new NobodyLeft(back ? `First back: ${back.name}, ${new Date(back.at).toLocaleString()}.` : '')
+    const one = left.includes(job.lead) ? job.lead : left.sort((a, b) => load[a] - load[b] || used[a] - used[b])[0]
+    if (take) load[one]++ // counted at once, so two parts starting together do not both take the same one
+    return one
+  }
+  function person(agent, cwd, write) {
+    const ask = use.session(agent, cwd, write)
+    return async (prompt, schema, size) => {
+      if (halted) throw new Stopped()
+      try {
+        const r = await ask(prompt, schema, MINUTES * 60000, MODELS[agent][size])
+        job.tokens[agent] += r.usage.input - r.usage.cached + r.usage.output
+        return r
+      } catch (e) {
+        if (halted) throw new Stopped()
+        if (isLimit(e)) usedUp[agent] = true
+        throw e
+      }
+    }
+  }
+
+  async function discuss(question) {
+    const lead = await choose(), other = await choose(lead).catch(() => null)
+    if (!other) return null // alone: nobody to talk to
+    job.talking = true; note()
+    try {
+      const [a, b] = [person(lead, project, false), person(other, project, false)]
+      const t = await talkItOver(question, (p, s) => a(p, s, 1), (p, s) => b(p, s, 1), v => {
+        save(clash, { at: Date.now(), topic: cut(job.goal, 80), [lead]: v.lead, [other]: v.other })
+      })
+      if (t.agreed) rmSync(clash, { force: true }) // otherwise it stays visible for the person to decide
+      return { ...t, lead }
+    } finally { job.talking = false; note() }
+  }
+
+  const decisions = () => cut(/^## Decisions\s*([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(memory(project))?.[1].trim() ?? '', 2000)
+  let copies, joining = Promise.resolve()
+
+  async function check(part, copy, result) {
+    if (!job.test) return { ok: null, tail: '' }
+    const t = await use.test(copy.cwd, job.test)
+    if (halted) throw new Stopped()
+    copies.reset(copy, result.made)
+    part.tests = t.ok === null ? t.tail : t.ok ? 'passed' : 'failed'
+    return t
+  }
+
+  async function doPart(part, size) {
+    let agent = await choose(undefined, true), ask, fails = 0
+    let copy
+    Object.assign(part, { state: 'working', agent, size, now: agent, tests: job.test ? 'not run' : 'none given', check: 'not checked', summary: '', problem: '', note: '' })
+    note()
+    try {
+      copy = copies.open(`${job.id}-${part.name}`)
+      let skill = ''
+      if (part.skill) {
+        try { skill = await use.skill(part.skill) } catch (e) { part.note = `worked without its skill: ${e.message}` }
+        if (skill.startsWith('This skill is held back')) { skill = ''; part.note = 'worked without its skill, which needs the user to approve it' }
+      }
+      const agreed = [decisions(), job.talk?.agreed ? `Plan both agents agreed on: ${job.talk.answer}` : ''].filter(Boolean).join('\n')
+      const brief = () => [`You are one worker in a small team. The whole goal: ${job.goal}`, `Do only this part, in the current folder:\n${part.task}`,
+        agreed && `Decisions so far:\n${agreed}`, skill,
+        `Rules: change only what this part needs. Do not commit, push, install, or touch other folders. Never invent facts, prices or results; use a clear placeholder and say so. ${agent === 'claude' ? 'You cannot run commands; the tests are run for you afterwards.' : 'Run what you need to check your work.'}`,
+        'At the end, report: summary (one or two plain sentences on what now works) and problem (what is missing or needs the user, or an empty text).'].filter(Boolean).join('\n\n')
+      // Asks the worker; if it runs out of limit or breaks, the other one carries on from the same files.
+      const tell = async (prompt, takeover) => {
+        for (;;) {
+          const first = !ask
+          ask ??= person(agent, copy.cwd, true)
+          try { return (await ask(first ? brief() + (takeover ? `\n\n${takeover}` : '') : prompt, REPORT, part.size)).data } catch (e) {
+            if (e instanceof Stopped) throw e
+            if (!isLimit(e) && ++fails > 1) throw e
+            const before = agent
+            const next = await choose(isLimit(e) ? undefined : agent, true).catch(x => { if (isLimit(e)) throw x })
+            if (next) { load[before]--; agent = next }
+            ask = null
+            takeover = `${NAME[before]} started this part and had to stop. Its unfinished changes are in the folder: check them and carry on.${first ? '' : `\n${prompt}`}`
+            part.note = `${NAME[before]} ${isLimit(e) ? 'ran out of limit' : 'stopped answering'}${agent === before ? '' : `, so ${NAME[agent]} carried on`}`
+            Object.assign(part, { agent, now: agent }); note()
+          }
+        }
+      }
+      const fill = r => { part.summary = cut(r.summary.trim(), 300); part.problem = cut(r.problem.trim(), 300) }
+      fill(await tell(''))
+      let result = copies.take(copy)
+      if (!result) throw new Error('it changed no files')
+      let t = await check(part, copy, result)
+      const repair = async () => {
+        for (let i = 1; t.ok === false && i < TRIES; i++) {
+          part.size = Math.min(2, part.size + 1); note() // a stronger model each time
+          fill(await tell(`The tests fail. Find the cause and fix it; do not weaken a test to make it pass. End of the output:\n${t.tail}`))
+          result = copies.take(copy)
+          if (!result) throw new Error('it changed no files')
+          t = await check(part, copy, result)
+        }
+      }
+      await repair()
+      if (t.ok !== false && job.mode !== 'light') {
+        const reviewer = await choose(agent).catch(() => null)
+        if (!reviewer) part.check = `not checked, ${NAME[OTHER[agent]]} cannot work now`
+        else {
+          part.now = reviewer; note()
+          try {
+            const look = result.diff.length > 60000 ? 'The change is long; read these files: ' + result.files.join(', ') : `The change:\n${result.diff}`
+            const { findings } = (await person(reviewer, copy.cwd, false)(`Another agent did this part of a job. Check it against the task. You may read files; change nothing.\n\nTask:\n${part.task}\n\n${look}\n\nReport only failures against the task that a normal user could really meet, each with a concrete example. No style remarks and no far-fetched inputs. If there are none, return an empty list.`, REVIEW, 1)).data
+            part.now = agent
+            if (findings.length) {
+              note()
+              fill(await tell(`${NAME[reviewer]} checked your work and reports:\n${findings.map(f => `- ${f.problem} Example: ${f.example}`).join('\n')}\nCheck each one yourself. Fix the real ones and ignore the wrong ones.`))
+              const next = copies.take(copy)
+              if (!next) throw new Error('it undid its work')
+              const changed = next.made !== result.made && next.diff !== result.diff
+              result = next
+              part.check = `${NAME[reviewer]} raised ${findings.length} point(s), ${changed ? 'files changed after that' : 'no change was needed'}`
+              if (changed) { t = await check(part, copy, result); await repair() }
+            } else part.check = `${NAME[reviewer]} found no problem`
+          } catch (e) {
+            if (e instanceof Stopped || e instanceof NobodyLeft || part.now !== reviewer) throw e
+            part.check = `not checked, ${NAME[reviewer]} ${isLimit(e) ? 'ran out of limit' : 'did not answer'}`
+          }
+        }
+      }
+      part.files = result.files
+      if (t.ok === false) {
+        writeFileSync(join(dir, `${part.name}.patch`), result.diff + '\n')
+        throw new Error(`tests still fail after ${TRIES} tries, so it was not joined. The work is kept in .duo/jobs/${job.id}/${part.name}.patch`)
+      }
+      // One at a time, and written in the shared memory under the right name.
+      await (joining = joining.catch(() => {}).then(() => {
+        if (halted) throw new Stopped()
+        try { log(project, NAME[job.driver], 'Work from before a team part was joined.') } catch {}
+        const { clash: files } = copies.join(copy, result.made)
+        if (files) {
+          writeFileSync(join(dir, `${part.name}.patch`), result.diff + '\n')
+          throw new Error(`the same lines were changed elsewhere (${files.join(', ')}), so it was not joined. The work is kept in .duo/jobs/${job.id}/${part.name}.patch`)
+        }
+        try { log(project, NAME[agent], `Team part ${part.name}: ${part.summary}`) } catch {} // the turn-end note will still list the files
+      }))
+      part.state = 'done'
+    } catch (e) {
+      if (e instanceof NobodyLeft || e instanceof Stopped) { part.state = 'waiting'; throw e }
+      part.state = 'failed'
+      part.note = [part.note, cut(e.message, 400)].filter(Boolean).join('. ')
+    } finally {
+      load[agent]--
+      part.now = null
+      try { if (copy) copies.close(copy) } catch {} // cleared when the job ends
+      note()
+    }
+  }
+
+  const size = job.mode === 'ultra' ? 1 : 0
+  try {
+    note()
+    if (!job.parts.length) {
+      job.talk = await discuss(job.goal)
+      if (!job.talk) job.note = 'Only one agent can work now, so there was no discussion.'
+    } else {
+      copies = openCopies(project)
+      copies.clear(); mkdirSync(join(duoDir(project), 'work'), { recursive: true })
+      if (job.mode === 'ultra' && !job.talk) job.talk = await discuss(`We will do this job together: ${job.goal}\nParts:\n${job.parts.map(p => `- ${p.name}: ${p.task}`).join('\n')}\nWhat is the best way to do it, and what is easy to get wrong?`)
+      const going = new Map()
+      let stopErr
+      for (;;) {
+        for (const p of job.parts) {
+          if (stopErr || p.state !== 'waiting' || going.has(p.name) || going.size >= AT_ONCE) continue
+          const needs = p.after.map(a => job.parts.find(x => x.name === a))
+          if (needs.some(n => n.state === 'failed' || n.state === 'skipped')) { p.state = 'skipped'; p.note = 'a part it needs failed'; continue }
+          if (!needs.every(n => n.state === 'done')) continue
+          going.set(p.name, doPart(p, size).catch(e => { stopErr ??= e }).finally(() => going.delete(p.name)))
+          await new Promise(ok => setTimeout(ok, 0))
+        }
+        if (!going.size) break
+        await Promise.race(going.values())
+      }
+      if (stopErr) throw stopErr
+      // Parts that pass alone can still fail together, so the joined project is tested once more.
+      if (job.test && job.parts.filter(p => p.state === 'done').length > 1) {
+        const all = copies.open(`${job.id}-joined`)
+        const t = await use.test(all.cwd, job.test)
+        copies.close(all)
+        job.joined = t.ok === null ? t.tail : t.ok ? 'passed' : 'failed'
+        if (t.ok === false && !job.parts.some(p => p.name === 'fix-joined')) {
+          const fix = { name: 'fix-joined', task: `Every part passed alone, but together the tests fail. Find the cause and fix it. End of the output:\n${t.tail}`, after: [], skill: null, state: 'waiting' }
+          job.parts.push(fix)
+          await doPart(fix, 2)
+          if (fix.state === 'done') job.joined = 'passed after a fix'
+        }
+      }
+    }
+    job.state = job.parts.every(p => p.state === 'done') ? 'done' : 'needs you'
+    if (job.talk && !job.talk.agreed && !job.parts.length) job.state = 'needs you'
+  } catch (e) {
+    if (e instanceof NobodyLeft) { job.state = 'paused'; job.note = `Both agents have used up their limits, or only one is set up. Finished parts are kept. ${e.message} Continue later with team_status and action "continue".` }
+    else if (e instanceof Stopped) { job.state = 'stopped'; job.note = 'Stopped. Finished parts are kept.' }
+    else { job.state = 'needs you'; job.note = cut(e.message, 400) }
+  } finally {
+    clearInterval(watch); clearInterval(beat)
+    if (job.state !== 'needs you') rmSync(clash, { force: true })
+    try { copies?.clear() } catch {} // tried again when the next job starts
+    note()
+  }
+  return job
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , project, id] = process.argv
+  let job
+  for (let i = 0; i < 40 && !job; i++) { job = json(join(duoDir(project), 'jobs', id, 'job.json')); if (!job) await new Promise(ok => setTimeout(ok, 50)) }
+  if (job) { job.pid = process.pid; await work(project, job) }
+  process.exit(0)
+}

@@ -25,9 +25,16 @@ back until you approve them. The check finds common tricks; it does not prove a 
 **Skills of other plugins:** a skill installed in Claude Code or Codex can be found and used from
 both. A plugin's own tools, hooks and panels still work only in the app it was made for.
 
-**Animation:** thinking, working on files, Codex working, both working, and a small window when
-the agents disagree. It follows real activity. The hub that lets them debate is not built yet, so
-the last one only shows through `Customize`, `Preview animations`.
+**Team work:** ask either app to "use both agents" or to "debate" something. Claude and Codex get
+separate parts, check each other, and the finished work arrives as ordinary unsaved changes. It
+needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
+
+**Your Claude Code chat in Codex:** a short copy appears in Codex under the same folder and grows
+after each answer. It stays on this computer until you write in it; then Codex sends it to OpenAI,
+like any Codex chat. Switch it off in `Customize`, `chat in Codex`.
+
+**Animation:** thinking, working on files, both working, and a small window when the agents
+disagree. It follows real activity.
 
 **Compressing:** in Claude Code, a chat that is at least 50% full is compressed when a turn
 finishes, at most once in 30 minutes. `Customize` turns it off. Codex compresses by itself.
@@ -38,7 +45,7 @@ have, it says work stops, and when the first is back.
 **Install in Codex:** add this repository as a plugin marketplace, add `twinparley`, then
 approve its four hooks when Codex asks (`/hooks`). They read and update the shared memory, and tell the dashboards when Codex is working.
 
-Both use the project's `.duo/` folder. This is a preview: the mode and main agent are saved,
-but nothing acts on them yet. Needs Node.
+Both use the project's `.duo/` folder. Mode and lead are used when
+the agents work as a team. Needs Node.
 
 The Claude and Codex logos belong to Anthropic and OpenAI. This project is not made by either.

@@ -1,6 +1,7 @@
 # twinparley: architecture
 
-Status: the plan for the full product. Only the proof is built; see [the README](../README.md).
+Status: the hub, panel, shared memory, skill finder and chat link are built. Parts not built yet are
+listed in [The hub as built](#the-hub-as-built).
 What it does and why is in [the design](design.md). The skills are in
 [the skill catalogue](skill-catalogue.md). This page explains how the parts fit together.
 
@@ -43,6 +44,40 @@ What it does and why is in [the design](design.md). The skills are in
 | Skills | Finds the one skill a section needs and gives it to that agent |
 | Approvals | Holds every "your click" action until you press Approve |
 | Meter | Records real token use for every call and draws the graphs |
+
+## The hub as built
+
+Tried with real agents on 2026-12-23. The same two-part job was started once from Claude and once
+from Codex. Both times each agent built one part, checked the other's, and the joined result passed
+its tests, in 52 and 97 seconds. New tokens: Claude 23k and 19k, Codex 41k and 43k. That is far more
+than one agent needs for a job this small, so small jobs should stay with one agent.
+
+| Tool | What it does |
+|---|---|
+| `team_start` | Runs 1 to 12 parts, at most 3 at once. Without parts, both agents debate the question |
+| `team_status` | Waits up to 50 seconds and gives a short report; can also stop or continue a job |
+
+| Mode | What happens |
+|---|---|
+| off | No team, and chats are not shown in Codex |
+| light | One small model works; the tests check it |
+| full | The other agent also checks the work |
+| ultra | Both debate the plan first, and work starts on the normal model |
+
+- **Lead:** Claude or Codex does the writing; with Both, the one with fewer parts, then the one with more limit left.
+- **Tests fail:** the same agent tries again with a stronger model, at most three tries. Work that still
+  fails is not joined; it is kept as a patch in the job's folder.
+- **Limit used up:** the other agent carries on from the same files. Both used up: the job pauses.
+- **Safety:** workers get a copy with unsaved work included. Joining never touches commits, branches or
+  staged files, and stops if the same lines changed. Tests run in Codex's sandbox. Nothing is
+  committed, pushed or installed.
+- **Claude Code chats in Codex:** after each answer, the person's messages and the final answers are added
+  to one Codex chat under the same folder. For one long chat this was about 13,000 tokens instead of
+  234,000. If the person continues that chat in Codex, it is no longer updated, so nothing is mixed.
+  Text that looks like a password or key is removed, but that check cannot catch everything.
+
+Not built: tryouts, choosing a skill for a part by itself, token budgets, graphs, the setup page,
+projects without Git, and Codex chats shown in Claude Code.
 
 ## Setup: paste one thing
 
@@ -238,14 +273,15 @@ box. Working now: connection status, both apps' limits, `Connect`, `Customize`, 
 | Limits, chat context and cost | Working |
 | Other plugins shown as figures, full or hidden; hidden ones return on an alert | Built; figures and alerts for Ponytail and Token Optimizer only |
 | Skills installed in either app, usable from both | Working; a plugin's own tools, hooks and panels do not carry over |
-| Animations of real activity | Built; the disagreement window waits for the hub |
+| Animations of real activity | Built; the disagreement window opens during a real disagreement |
 | Codex: the same dashboard as a page in its in-app browser | Built; Codex does not let plugins draw panels yet |
 | 1,200 skills found and opened on demand | Working in both apps |
 | Shared memory `.duo/combined.md`, written by a script after each turn | Built for both apps |
 | Compress a chat that is 50% full when a turn ends | Built for Claude Code; Codex does this itself |
-| Mode and main agent | Saved only; the hub will act on them |
-| Sessions, workers, tools and saved-token graphs | Come with the hub |
-| Setup page with steps and a prompt to paste into Codex | Comes with the hub, since the prompt has to install it |
+| Mode and main agent | Used by the hub |
+| Parts of the current team job, with Stop | Built |
+| Saved-token graphs | Not built |
+| Setup page with steps and a prompt to paste into Codex | Not built |
 
 ## Sharing the work between both limits
 
@@ -264,7 +300,7 @@ the plans differ in size.
    | Both used up | Work stops, progress is saved, and the panel shows who is back first |
    | A limit cannot be read | Shown as unknown; never treated as used up |
 
-   The panel shows this now. The hub will do the switching. It never buys extra usage.
+   The panel shows this and the hub does the switching. It never buys extra usage.
 4. Progress is saved after every part, so if a session does stop early, the next one
    continues from the last finished part instead of starting again.
 
@@ -351,7 +387,7 @@ Node only, with no extra packages.
 | Every catalogue skill's file exists on GitHub | Checked 2026-12-23 |
 | The skills themselves work well in Claude and Codex | Not tested |
 | Installing from GitHub and with `npx` | Not tested; needs the repo |
-| Claude and Codex debating through the hub | Not tested; first build step |
+| Claude and Codex working and debating through the hub | Tested with real agents; a real disagreement only with pretend agents |
 | How many tokens it reduces | Unknown until Compare has run |
 
 ## Later: open problems with a reward

@@ -61,7 +61,7 @@ test('the server answers the way the apps ask', async () => {
   const closed = new Promise(ok => child.on('close', ok))
   child.stdin.end()
   assert.equal(await closed, 0)
-  assert.deepEqual(answers[2].result.tools.map(t => t.name), ['find_skill', 'open_skill', 'dashboard'])
+  assert.deepEqual(answers[2].result.tools.map(t => t.name), ['find_skill', 'open_skill', 'team_start', 'team_status', 'dashboard'])
   assert.equal(answers[3].result.isError, undefined)
   assert.match(answers[3].result.content[0].text, /postgres/i)
   assert.ok(answers[4].result.isError && answers[5].result.isError)
