@@ -297,3 +297,23 @@ An earlier attempt was invalid because of a setup fault and is not counted.
 Codex alone passed everything (78 of 78 tests), so a second agent had nothing to improve
 here. On small, clearly described tasks, there is no evidence yet that review or debate is
 worth its cost. These tasks cannot show whether it helps on larger or unclear work.
+
+### Small model alone (`gpt-6-luna`), one run each
+
+| Task | Tests passed | New tokens | Time |
+|---|---|---|---|
+| `csv` | **15/17** | 28,319 | 124 s |
+| `cache` | 12/12 | 23,781 | 81 s |
+| `repeat` | 16/16 | 24,929 | 90 s |
+| `cart` | 16/16 | 18,575 | 141 s |
+| `pool` | 17/17 | 25,785 | 103 s |
+
+It passed 4 of 5 tasks and used more new tokens than the large model (121,389 against
+75,750). Codex's limits read 21% (5-hour) and 52% (weekly) both before and after, and still
+did after the four review runs below. The four large-model runs took the 5-hour figure from
+17% to 21%. These are whole percentages, may update late, and include any other Codex use,
+so this only suggests that the small model costs much less of the limit.
+
+`csv` was then run four times with the small model plus a Claude review: 17/17 each time,
+but Claude found nothing because the first version was already right. So the small model is
+inconsistent on this task, and **whether a review catches its mistakes is still untested**.

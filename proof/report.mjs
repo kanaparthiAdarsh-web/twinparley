@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 
 export function summarise(all) {
   const runs = all.filter(r => !r.error?.startsWith('invalid run'))
-  return Object.fromEntries([...new Set(runs.map(r => r.way))].map(way => {
-    const rows = runs.filter(r => r.way === way), sum = k => rows.reduce((a, r) => a + r[k], 0)
+  const name = r => r.models ? `${r.way} (${r.models.codex})` : r.way
+  return Object.fromEntries([...new Set(runs.map(name))].map(way => {
+    const rows = runs.filter(r => name(r) === way), sum = k => rows.reduce((a, r) => a + r[k], 0)
     const ok = rows.filter(r => r.accepted).length
     return [way, {
       runs: rows.length, accepted: ok, 'tests passed': `${sum('passed')}/${sum('total')}`,

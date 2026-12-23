@@ -4,8 +4,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-// Fixed for every run, so only the way of working differs.
-export const MODELS = { codex: 'gpt-6.2-sol', claude: 'claude-sonnet-5-6' }
+// Fixed within a comparison. DUO_CODEX_MODEL tests another worker, such as gpt-6-luna.
+export const MODELS = { codex: process.env.DUO_CODEX_MODEL || 'gpt-6.2-sol', claude: 'claude-sonnet-5-6' }
 
 function run(cmd, args, { input, cwd, timeoutMs }) {
   return new Promise((resolve, reject) => {
