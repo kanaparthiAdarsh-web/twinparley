@@ -7,8 +7,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { claudeSession, codexSession, findCodex, isLimit, run, stopAll } from './agents.mjs'
 import { codexStatus } from './codex.mjs'
 import { openCopies } from './copies.mjs'
-import { talkItOver } from './debate.mjs'
-import { log, read as memory } from './memory.mjs'
+import { planTogether, talkItOver, TERSE } from './debate.mjs'
+import { addReport, log, read as memory } from './memory.mjs'
 import { open as openSkill } from './skills.mjs'
 import { whoCanWork } from './who.mjs'
 
@@ -17,6 +17,7 @@ export const MODELS = {
   codex: ['gpt-6-luna', 'gpt-6.2-sol', 'gpt-6.3-astra'],
 }
 export const SIZES = ['small', 'normal', 'top']
+const EFFORT = ['low', 'medium', 'high'] // how long each size may think
 const NAME = { claude: 'Claude', codex: 'Codex' }, OTHER = { claude: 'codex', codex: 'claude' }
 const AT_ONCE = 3, TRIES = 3, MINUTES = 10
 const obj = props => ({ type: 'object', properties: props, required: Object.keys(props), additionalProperties: false })
@@ -36,6 +37,9 @@ const save = (path, value) => {
     }
   }
 }
+// Test output for a worker: lines about passing tests and repeats only cost tokens.
+export const squeeze = text => text.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/).map(l => l.trimEnd())
+  .filter((l, i, all) => l && l !== all[i - 1] && !/^\s*(✔|✓|√|ok \d|PASS\b|\(pass\))/.test(l)).join('\n').slice(-1800)
 const duoDir = project => join(project, '.duo')
 const alive = pid => { try { process.kill(pid, 0); return true } catch (e) { return e.code === 'EPERM' } }
 
@@ -50,23 +54,35 @@ export function settings(project) {
   return { mode: ['off', 'light', 'full', 'ultra'].includes(s?.mode) ? s.mode : 'full', lead: ['claude', 'codex', 'both'].includes(s?.main) ? s.main : 'both' }
 }
 
-export function newJob(project, { goal, parts = [], test, compare = false }, driver = 'claude') {
+// Says why these parts cannot be run, or null.
+function wrong(parts) {
+  if (!Array.isArray(parts) || parts.length > 12) return 'give at most 12 parts'
+  const names = parts.map(p => p.name)
+  for (const [i, p] of parts.entries()) {
+    if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(p.name ?? '') || names.indexOf(p.name) !== i) return 'each part needs its own short name of small letters, digits and hyphens'
+    if (OWN.includes(p.name)) return `the name ${p.name} is taken`
+    if (typeof p.task !== 'string' || !p.task.trim()) return `part ${p.name} has no task`
+    if (p.size !== undefined && !SIZES.includes(p.size)) return `part ${p.name}: size must be small, normal or top`
+    if (!(p.after ?? []).every(a => names.indexOf(a) >= 0 && names.indexOf(a) < i)) return `part ${p.name}: "after" may only name parts listed before it`
+  }
+  return null
+}
+const OWN = ['fix-joined', 'final-check', 'fix-check'] // parts the hub adds itself
+const toParts = parts => parts.map(p => ({ name: p.name, task: p.task, after: p.after ?? [], skill: p.skill ?? null, want: p.size ?? null, state: 'waiting' }))
+
+export function newJob(project, { goal, parts = [], plan = false, test, compare = false }, driver = 'claude') {
   const { mode, lead } = settings(project)
   if (mode === 'off') throw new Error('twinparley is off in this project. Do the work alone, or the user can choose another mode in the panel.')
   if (typeof goal !== 'string' || !goal.trim()) throw new Error('goal is empty')
-  if (!Array.isArray(parts) || parts.length > 12) throw new Error('give at most 12 parts')
-  if (compare && !parts.length) throw new Error('a comparison needs parts, not a debate')
-  const names = parts.map(p => p.name)
-  for (const [i, p] of parts.entries()) {
-    if (!/^[a-z0-9][a-z0-9-]{0,30}$/.test(p.name ?? '') || names.indexOf(p.name) !== i) throw new Error('each part needs its own short name of small letters, digits and hyphens')
-    if (typeof p.task !== 'string' || !p.task.trim()) throw new Error(`part ${p.name} has no task`)
-    if (!(p.after ?? []).every(a => names.indexOf(a) >= 0 && names.indexOf(a) < i)) throw new Error(`part ${p.name}: "after" may only name parts listed before it`)
-  }
+  const bad = wrong(parts)
+  if (bad) throw new Error(bad)
+  if (plan && parts.length) throw new Error('give parts, or plan: true to let the agents make them, not both')
+  if (compare && !parts.length && !plan) throw new Error('a comparison needs parts or a plan, not a debate')
   if (current(project)?.state === 'working') throw new Error('A team job is already running here. Wait for it with team_status, or stop it.')
   const at = Date.now()
-  return { id: new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, '-'), goal, test: test || null, mode, lead, driver, state: 'working', at, started: at, pid: 0, note: '', tokens: { claude: 0, codex: 0 }, cached: { claude: 0, codex: 0 },
+  return { id: new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, '-'), goal, plan, test: test || null, mode, lead, driver, state: 'working', at, started: at, pid: 0, note: '', tokens: { claude: 0, codex: 0 }, cached: { claude: 0, codex: 0 },
     alone: compare ? { agent: driver, state: 'waiting', tokens: 0, cached: 0 } : null,
-    parts: parts.map(p => ({ name: p.name, task: p.task, after: p.after ?? [], skill: p.skill ?? null, state: 'waiting' })) }
+    parts: toParts(parts) }
 }
 
 export function start(project, ask, driver) {
@@ -112,7 +128,8 @@ export function report(job) {
   const k = n => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n))
   const lines = [`${job.state}: ${cut(job.goal, 100)}`]
   if (job.parts.length) lines[0] += ` (${job.parts.filter(p => p.state === 'done').length} of ${job.parts.length} parts done)`
-  if (job.talk) lines.push(job.talk.agreed ? `Both agreed${job.talk.rounds ? ` after ${job.talk.rounds} round(s)` : ' at once'}: ${job.talk.answer}` : `They still disagree after ${job.talk.rounds} rounds. The user decides.\n${NAME[job.talk.lead]}: ${job.talk.answer}\n${NAME[OTHER[job.talk.lead]]}: ${job.talk.objection}`)
+  if (job.talk?.alone) lines.push(`${NAME[job.talk.lead]} planned alone, because ${NAME[OTHER[job.talk.lead]]} cannot work now: ${job.talk.answer}`)
+  else if (job.talk) lines.push(job.talk.agreed ? `Both agreed${job.talk.rounds ? ` after ${job.talk.rounds} round(s)` : ' at once'}: ${job.talk.answer}` : `They still disagree after ${job.talk.rounds} rounds. The user decides.\n${NAME[job.talk.lead]}: ${job.talk.answer}\n${NAME[OTHER[job.talk.lead]]}: ${job.talk.objection}`)
   for (const p of job.parts) {
     lines.push(`${p.state} ${p.name}${p.agent ? ` (${NAME[p.agent]}, ${SIZES[p.size]})` : ''}${p.summary ? `: ${p.summary}` : ''}`)
     if (p.files) lines.push(`  files: ${p.files.slice(0, 12).join(', ')}${p.files.length > 12 ? ` and ${p.files.length - 12} more` : ''}. tests: ${p.tests}. check: ${p.check}.`)
@@ -127,6 +144,14 @@ export function report(job) {
   if (job.note) lines.push(job.note)
   lines.push(`new tokens: Claude ${k(job.tokens.claude)}, Codex ${k(job.tokens.codex)}`)
   return lines.join('\n')
+}
+
+// The report kept in combined.md after the sessions are closed.
+function inShort(job) {
+  const left = job.parts.flatMap(p => [p.state !== 'done' && `${p.name} ${p.state}${p.note ? ` (${cut(p.note, 120)})` : ''}`, p.problem && `${p.name}: ${cut(p.problem, 120)}`].filter(Boolean))
+  return cut([`Team job ${job.state}: ${cut(job.goal, 120)}.`, job.talk && (job.talk.agreed ? `Agreed: ${cut(job.talk.answer, 200)}` : 'They did not agree.'),
+    ...job.parts.map(p => p.state === 'done' && `${p.name} (${p.agent ? `${NAME[p.agent]}, ${SIZES[p.size]}` : 'nobody'}): ${cut(p.summary || 'done', 120)}`),
+    job.joined && `Tests together: ${job.joined}.`, `Left: ${left.join('; ') || 'nothing'}.`, `Tokens: Claude ${job.tokens.claude}, Codex ${job.tokens.codex}.`].filter(Boolean).join(' '), 1500)
 }
 
 class NobodyLeft extends Error {}
@@ -146,7 +171,7 @@ export const real = {
     try { exe = findCodex() } catch { return { ok: null, tail: 'not run, because the sandbox comes with Codex' } }
     try {
       const r = await run(exe, ['sandbox', '-c', 'sandbox_mode="workspace-write"', '-c', 'windows.sandbox="elevated"', '--', ...shell], { cwd, timeoutMs: 5 * 60000 })
-      return { ok: r.code === 0, tail: `${r.out}\n${r.err}`.trim().slice(-2500) }
+      return { ok: r.code === 0, tail: squeeze(`${r.out}\n${r.err}`) }
     } catch (e) { return { ok: false, tail: e.message } }
   },
   skill: id => openSkill(id),
@@ -158,6 +183,7 @@ export async function work(project, job, use = real) {
   const note = () => { job.at = Date.now(); save(join(dir, 'job.json'), job); save(join(duoDir(project), 'team.json'), job) }
   const usedUp = {} // agent -> true when it said so itself in this job
   const load = { claude: 0, codex: 0 } // parts each one has now
+  const opened = [] // every session of this job, closed at the end
   let halted = false
   const watch = setInterval(() => { if (!halted && existsSync(join(dir, 'stop'))) { halted = true; stopAll() } }, 500)
   // Something is written every few minutes, so the panels know the hub is alive.
@@ -184,10 +210,11 @@ export async function work(project, job, use = real) {
   }
   function person(agent, cwd, write, count) {
     const ask = use.session(agent, cwd, write)
+    opened.push(ask)
     return async (prompt, schema, size) => {
       if (halted) throw new Stopped()
       try {
-        const r = await ask(prompt, schema, MINUTES * 60000, MODELS[agent][size])
+        const r = await ask(prompt, schema, MINUTES * 60000, MODELS[agent][size], EFFORT[size])
         const fresh = r.usage.input - r.usage.cached + r.usage.output
         if (count) { count.tokens += fresh; count.cached += r.usage.cached } else { job.tokens[agent] += fresh; job.cached[agent] += r.usage.cached }
         return r
@@ -201,19 +228,27 @@ export async function work(project, job, use = real) {
 
   async function discuss(question) {
     const lead = await choose(), other = await choose(lead).catch(() => null)
-    if (!other) return null // alone: nobody to talk to
+    if (!other && !job.plan) return null // alone: nobody to talk to
     job.talking = true; note()
     try {
-      const [a, b] = [person(lead, project, false), person(other, project, false)]
-      const t = await talkItOver(question, (p, s) => a(p, s, 1), (p, s) => b(p, s, 1), v => {
-        save(clash, { at: Date.now(), topic: cut(job.goal, 80), [lead]: v.lead, [other]: v.other })
-      })
+      const [a, b] = [person(lead, project, false), other && person(other, project, false)]
+      const [mine, theirs] = [(p, s) => a(p, s, 1), b && ((p, s) => b(p, s, 1))]
+      const show = v => save(clash, { at: Date.now(), topic: cut(job.goal, 80), [lead]: v.lead, [other]: v.other })
+      const t = job.plan ? await planTogether(question, mine, theirs, x => (x?.length ? wrong(x) : 'there is no phase'), show) : await talkItOver(question, mine, theirs, show)
+      if (!other) t.alone = true
       if (t.agreed) rmSync(clash, { force: true }) // otherwise it stays visible for the person to decide
       return { ...t, lead }
+    } catch (e) {
+      if (e instanceof Stopped || !isLimit(e)) throw e
+      return await discuss(question) // the one with limit left goes on
     } finally { job.talking = false; note() }
   }
 
-  const decisions = () => cut(/^## Decisions\s*([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(memory(project))?.[1].trim() ?? '', 2000)
+  // The newest ones, in whole lines.
+  const decisions = () => {
+    const all = /^## Decisions\s*([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(memory(project))?.[1].trim() ?? ''
+    return all.length > 1200 ? all.slice(-1200).replace(/^.*\n/, '') : all
+  }
   let copies, joining = Promise.resolve()
 
   async function check(part, copy, result) {
@@ -228,7 +263,7 @@ export async function work(project, job, use = real) {
   async function doPart(part, size) {
     let agent = await choose(undefined, true), ask, fails = 0
     let copy
-    Object.assign(part, { state: 'working', agent, size, now: agent, tests: job.test ? 'not run' : 'none given', check: 'not checked', summary: '', problem: '', note: '' })
+    Object.assign(part, { state: 'working', agent, size, now: agent, tests: job.test ? 'not run' : 'none given', check: job.mode === 'light' || OWN.includes(part.name) ? 'not checked' : solo || job.mode === 'ultra' ? 'not checked yet' : 'at the end', summary: '', problem: '', note: '' })
     note()
     try {
       copy = copies.open(`${job.id}-${part.name}`)
@@ -238,10 +273,10 @@ export async function work(project, job, use = real) {
         if (skill.startsWith('This skill is held back')) { skill = ''; part.note = 'worked without its skill, which needs the user to approve it' }
       }
       const agreed = [decisions(), job.talk?.agreed ? `Plan both agents agreed on: ${job.talk.answer}` : ''].filter(Boolean).join('\n')
-      const brief = () => [`You are one worker in a small team. The whole goal: ${job.goal}`, `Do only this part, in the current folder:\n${part.task}`,
+      const brief = () => [`You are one worker in a small team. The whole goal: ${cut(job.goal, 1500)}`, `Do only this part, in the current folder:\n${part.task}`,
         agreed && `Decisions so far:\n${agreed}`, skill,
-        `Rules: change only what this part needs. Do not commit, push, install, or touch other folders. Never invent facts, prices or results; use a clear placeholder and say so. ${agent === 'claude' ? 'You cannot run commands; the tests are run for you afterwards.' : 'Run what you need to check your work.'}`,
-        'At the end, report: summary (one or two plain sentences on what now works) and problem (what is missing or needs the user, or an empty text).'].filter(Boolean).join('\n\n')
+        `Rules: make the smallest change that fully does this part; reuse what the project has, add no extras. Search before you open big files, and read none twice. Do not commit, push, install, or touch other folders. Never invent facts, prices or results; use a clear placeholder and say so. ${agent === 'claude' ? 'You cannot run commands; the tests are run for you afterwards, so do not report that they were not run.' : 'Run what you need to check your work.'}`,
+        `Do not explain while you work. At the end, report: summary (one or two plain sentences on what now works) and problem (only what is still missing or needs the user; otherwise an empty text). ${TERSE}`].filter(Boolean).join('\n\n')
       // Asks the worker; if it runs out of limit or breaks, the other one carries on from the same files.
       const tell = async (prompt, takeover) => {
         for (;;) {
@@ -260,7 +295,7 @@ export async function work(project, job, use = real) {
           }
         }
       }
-      const fill = r => { part.summary = cut(r.summary.trim(), 300); part.problem = cut(r.problem.trim(), 300) }
+      const fill = r => { part.summary = cut(r.summary.trim(), 300); part.problem = cut(r.problem.trim().replace(/^(none|nothing|no problems?)\.?$/i, ''), 300) }
       fill(await tell(''))
       let result = copies.take(copy)
       if (!result) throw new Error('it changed no files')
@@ -275,7 +310,8 @@ export async function work(project, job, use = real) {
         }
       }
       await repair()
-      if (t.ok !== false && job.mode !== 'light') {
+      // With several parts, one check of everything at the end replaces a check of each: fewer sessions.
+      if (t.ok !== false && (job.mode === 'ultra' || (job.mode === 'full' && solo))) {
         const reviewer = await choose(agent).catch(() => null)
         if (!reviewer) part.check = `not checked, ${NAME[OTHER[agent]]} cannot work now`
         else {
@@ -316,6 +352,7 @@ export async function work(project, job, use = real) {
         }
         try { log(project, NAME[agent], `Team part ${part.name}: ${part.summary}`) } catch {} // the turn-end note will still list the files
       }))
+      writeFileSync(join(dir, `${part.name}.diff`), result.diff + '\n') // for the final check
       part.state = 'done'
     } catch (e) {
       if (e instanceof NobodyLeft || e instanceof Stopped) { part.state = 'waiting'; throw e }
@@ -329,13 +366,42 @@ export async function work(project, job, use = real) {
     }
   }
 
+  // One agent looks at everything together once. What is wrong or missing becomes one more part.
+  async function finalCheck() {
+    const done = job.parts.filter(p => p.state === 'done' && !OWN.includes(p.name))
+    const made = p => { try { return readFileSync(join(dir, `${p.name}.diff`), 'utf8') } catch { return '' } }
+    let part = job.parts.find(p => p.name === 'final-check')
+    if (!part) job.parts.push(part = { name: 'final-check', after: [], skill: null, state: 'waiting' })
+    // Whoever did less of the work looks at it with fresher eyes.
+    const count = a => done.filter(p => p.agent === a).length
+    const most = count('claude') > count('codex') ? 'claude' : 'codex'
+    const agent = await choose(most).catch(() => choose())
+    Object.assign(part, { state: 'working', agent, now: agent, size: Math.max(1, ...done.map(p => SIZES.indexOf(p.want))), summary: '', note: '' }); note()
+    let copy
+    try {
+      copy = copies.open(`${job.id}-final`)
+      const diffs = job.parts.filter(p => p.state === 'done').map(made).join('\n')
+      const look = diffs.length > 60000 ? `The changes are long; read these files: ${[...new Set(done.flatMap(p => p.files ?? []))].join(', ')}` : `All changes:\n${diffs}`
+      const { findings } = (await person(agent, copy.cwd, false)(`Several agents did this job in parts, now joined in the current folder. Check the whole against the goal. You may read files; change nothing.\n\nGoal: ${job.goal}\n\nParts:\n${done.map(p => `- ${p.name}: ${p.task}`).join('\n')}\n${job.joined ? `Tests: ${job.joined}.\n` : ''}\n${look}\n\nReport only what a normal user would really meet: a failure, parts that do not fit together, or something from the goal that is missing. Give a concrete example for each. No style remarks and no far-fetched inputs. If all is well, return an empty list. ${TERSE}`, REVIEW, part.size)).data
+      part.state = 'done'
+      part.summary = findings.length ? `${findings.length} point(s): ${cut(findings.map(f => f.problem).join('; '), 300)}` : 'found no problem'
+      return findings
+    } catch (e) {
+      if (e instanceof Stopped || isLimit(e)) part.state = 'waiting'
+      if (e instanceof Stopped) throw e
+      if (isLimit(e)) return finalCheck() // the other one, or a pause if nobody is left
+      Object.assign(part, { state: 'failed', note: cut(e.message, 300) })
+      return []
+    } finally { part.now = null; try { if (copy) copies.close(copy) } catch {} note() }
+  }
+
   // The same job by one agent with its normal model, from the same starting point. Never joined: it is only measured.
   async function doAlone(copy) {
     const a = job.alone
     Object.assign(a, { state: 'working', tokens: 0, cached: 0, note: '' })
     try {
       const ask = person(a.agent, copy.cwd, true, a)
-      let prompt = `Do this whole job in the current folder: ${job.goal}\n\n${job.parts.map(p => `- ${p.task}`).join('\n')}\n\nDo not commit, push, install, or touch other folders. Check your own work before you finish. At the end, report: summary and problem.`
+      let prompt = `Do this whole job in the current folder: ${job.goal}\n\n${job.plan ? '' : job.parts.map(p => `- ${p.task}`).join('\n')}\n\nDo not commit, push, install, or touch other folders. Check your own work before you finish. At the end, report: summary and problem.`
       for (let i = 0; ; i++) {
         await ask(prompt, REPORT, 1)
         const result = copies.take(copy)
@@ -352,26 +418,34 @@ export async function work(project, job, use = real) {
     } catch (e) { a.state = 'failed'; a.note = halted ? 'stopped' : cut(e.message, 200) } finally { try { copies.close(copy) } catch {} }
   }
 
-  const size = job.mode === 'ultra' ? 1 : 0
+  const usual = job.mode === 'ultra' ? 1 : 0
+  let solo = false
   try {
     note()
-    if (!job.parts.length) {
+    if (!job.parts.length && !job.plan) {
       job.talk = await discuss(job.goal)
       if (!job.talk) job.note = 'Only one agent can work now, so there was no discussion.'
     } else {
       copies = openCopies(project)
       copies.clear(); mkdirSync(join(duoDir(project), 'work'), { recursive: true })
+      if (job.plan && !job.parts.length) {
+        const { phases, ...talk } = await discuss(job.goal)
+        job.talk = talk
+        if (!talk.agreed) throw new Error('The plan is not fixed, so no work has started. Decide between the two views, then start again with your decision in the goal.')
+        job.parts = toParts(phases); note()
+      }
+      solo = job.parts.filter(p => !OWN.includes(p.name)).length === 1
       if (job.mode === 'ultra' && !job.talk) job.talk = await discuss(`We will do this job together: ${job.goal}\nParts:\n${job.parts.map(p => `- ${p.name}: ${p.task}`).join('\n')}\nWhat is the best way to do it, and what is easy to get wrong?`)
       const alone = job.alone && job.alone.state !== 'done' && job.parts.every(p => p.state === 'waiting') ? doAlone(copies.open(`${job.id}-alone`)) : null
       const going = new Map()
       let stopErr
       for (;;) {
         for (const p of job.parts) {
-          if (stopErr || p.state !== 'waiting' || going.has(p.name) || going.size >= AT_ONCE) continue
+          if (stopErr || p.name === 'final-check' || p.state !== 'waiting' || going.has(p.name) || going.size >= AT_ONCE) continue
           const needs = p.after.map(a => job.parts.find(x => x.name === a))
           if (needs.some(n => n.state === 'failed' || n.state === 'skipped')) { p.state = 'skipped'; p.note = 'a part it needs failed'; continue }
           if (!needs.every(n => n.state === 'done')) continue
-          going.set(p.name, doPart(p, size).catch(e => { stopErr ??= e }).finally(() => going.delete(p.name)))
+          going.set(p.name, doPart(p, p.want ? SIZES.indexOf(p.want) : usual).catch(e => { stopErr ??= e }).finally(() => going.delete(p.name)))
           await new Promise(ok => setTimeout(ok, 0))
         }
         if (!going.size) break
@@ -386,10 +460,20 @@ export async function work(project, job, use = real) {
         copies.close(all)
         job.joined = t.ok === null ? t.tail : t.ok ? 'passed' : 'failed'
         if (t.ok === false && !job.parts.some(p => p.name === 'fix-joined')) {
-          const fix = { name: 'fix-joined', task: `Every part passed alone, but together the tests fail. Find the cause and fix it. End of the output:\n${t.tail}`, after: [], skill: null, state: 'waiting' }
+          const fix = { name: 'fix-joined', task: `Every part passed alone, but together the tests fail. Find the cause and fix it. End of the output:\n${t.tail}`, after: [], skill: null, want: 'top', state: 'waiting' }
           job.parts.push(fix)
           await doPart(fix, 2)
           if (fix.state === 'done') job.joined = 'passed after a fix'
+        }
+      }
+      const parts = job.parts.filter(p => !OWN.includes(p.name))
+      if (!solo && job.mode !== 'light' && parts.every(p => p.state === 'done') && !job.parts.some(p => p.name === 'final-check' && p.state === 'done')) {
+        const findings = await finalCheck()
+        if (findings.length) {
+          const fix = { name: 'fix-check', task: `The finished job was checked as a whole. Points:\n${findings.map(f => `- ${f.problem} Example: ${f.example}`).join('\n')}\nCheck each one yourself. Fix the real ones and do what is missing. If none is real, change nothing and say why.`, after: [], skill: null, want: SIZES[job.parts.find(p => p.name === 'final-check').size], state: 'waiting' }
+          job.parts.push(fix)
+          await doPart(fix, SIZES.indexOf(fix.want))
+          if (fix.state === 'failed' && fix.note.endsWith('it changed no files')) Object.assign(fix, { state: 'done', note: 'no change was needed' })
         }
       }
     }
@@ -403,6 +487,9 @@ export async function work(project, job, use = real) {
     clearInterval(watch); clearInterval(beat)
     if (job.state !== 'needs you') rmSync(clash, { force: true })
     try { copies?.clear() } catch {} // tried again when the next job starts
+    for (const p of job.state === 'done' ? job.parts : []) rmSync(join(dir, `${p.name}.diff`), { force: true })
+    try { addReport(project, inShort(job)) } catch {}
+    for (const ask of opened) try { ask.close?.() } catch {}
     note()
   }
   return job

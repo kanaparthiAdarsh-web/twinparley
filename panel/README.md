@@ -26,8 +26,10 @@ back until you approve them. The check finds common tricks; it does not prove a 
 both. A plugin's own tools, hooks and panels still work only in the app it was made for.
 
 **Team work:** ask either app to "use both agents" or to "debate" something. Claude and Codex get
-separate parts, check each other, and the finished work arrives as unstaged changes. It
-needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
+separate parts, and the finished work arrives as unstaged changes. For a big job they first debate
+a plan until both agree, split it into phases and pick a small, normal or top model for each. At the
+end one agent checks everything, a short report goes in `.duo/combined.md`, and all worker sessions
+close. It needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
 
 **Token graphs:** Open **Tokens** on the dashboard or press **Graphs** in the
 Claude Code panel. The graph shows new tokens per day for Claude and Codex

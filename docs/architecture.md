@@ -47,24 +47,54 @@ What it does and why is in [the design](design.md). The skills are in
 
 ## The hub as built
 
-Tried with real agents on 2026-12-23. The same two-part job was started once from Claude and once
-from Codex. Both times each agent built one part, checked the other's, and the joined result passed
-its tests, in 52 and 97 seconds. New tokens: Claude 23k and 19k, Codex 41k and 43k. That is far more
-than one agent needs for a job this small, so small jobs should stay with one agent.
+Tried with real agents on 2026-12-23, always with the same small two-part job. New tokens:
+
+| Way | Tokens |
+|---|---|
+| Codex alone | 23k and 24k |
+| Team, with a check of every part (before 0.7) | 63k |
+| Team, with one check at the end (0.7) | 36k |
+| Team that also debated its own plan (0.7) | 71k; both agents agreed on one phase after one objection |
+
+One run each, so these are examples and not averages. A team still costs more than one agent on a job
+this small, so small jobs should stay with one agent. A big job is not measured yet.
 
 | Tool | What it does |
 |---|---|
-| `team_start` | Runs 1 to 12 parts, at most 3 at once. Without parts, both agents debate the question |
+| `team_start` | Runs 1 to 12 parts, at most 3 at once. With `plan`, both agents make the parts themselves. With only a goal, they debate it as a question |
 | `team_status` | Waits up to 50 seconds and gives a short report; can also stop or continue a job |
 
 | Mode | What happens |
 |---|---|
 | off | No team, and chats are not shown in Codex |
 | light | One small model works; the tests check it |
-| full | The other agent also checks the work |
-| ultra | Both debate the plan first, and work starts on the normal model |
+| full | One agent also checks everything once at the end |
+| ultra | Both debate the plan first, every part is checked too, and work starts on the normal model |
+
+**A big job, step by step** (`plan: true`):
+
+1. **Debate.** One agent plans. The other explains the plan back in its own words, then agrees or objects.
+   They go on until both agree. If they do not after 5 rounds, no work starts and you decide.
+2. **Phases.** The agreed plan holds the phases. Those that do not need each other run at the same time.
+3. **Model.** Each phase names its size: small, normal or top. Hard work gets the top model and easy work
+   the small one. Small models are also told to think less.
+4. **Final check.** One agent looks at everything together. What is wrong or missing becomes a new phase.
+   It is tested, but not checked a second time.
+5. **Report and close.** A short report goes in `.duo/combined.md` under "Reports": what was agreed, who did
+   what, what is left, and the tokens. The newest ten stay there. Then every worker session is closed, and
+   Claude's worker chat files are deleted.
+
+**What keeps tokens low**, and where the idea comes from:
+
+| Idea | From |
+|---|---|
+| Agents write to each other without filler, but keep every fact, number and "not" | Caveman |
+| The smallest change that fully does the part, reusing what exists | Ponytail |
+| Test output without passing or repeated lines; no file read twice; model by size; measured results | Token Optimizer |
+| One check at the end in place of a second session for every part | measured here: a new session costs about 1,000 to 7,000 new tokens before it does anything |
 
 - **Lead:** Claude or Codex does the writing; with Both, the one with fewer parts, then the one with more limit left.
+- **One part only:** the other agent checks that part; there is no separate final check.
 - **Tests fail:** the same agent tries again with a stronger model, at most three tries. Work that still
   fails is not joined; it is kept as a patch in the job's folder.
 - **Limit used up:** the other agent carries on from the same files. Both used up: the job pauses.
@@ -377,7 +407,7 @@ Node only, with no extra packages.
 | The skills themselves work well in Claude and Codex | Not tested |
 | Installing and removing from GitHub, both apps | Tested on 2026-12-23 |
 | Claude and Codex working and debating through the hub | Tested with real agents; a real disagreement only with pretend agents |
-| How many tokens it reduces | None on the one job compared so far: the team used 168% more (63k and 24k). Bigger jobs are not measured |
+| How many tokens it reduces | None on the one job compared so far: the team used 168% more than one agent before version 0.7 and 53% more since. Bigger jobs are not measured |
 
 ## Later: open problems with a reward
 

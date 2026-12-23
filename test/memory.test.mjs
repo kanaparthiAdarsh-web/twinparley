@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { gist, log, read } from '../panel/scripts/memory.mjs'
+import { addReport, gist, log, read } from '../panel/scripts/memory.mjs'
 
 function project() {
   const cwd = mkdtempSync(join(tmpdir(), 'duo-memory-'))
@@ -78,4 +78,13 @@ test('memory: Codex says when it works and when it stops, only where the shared 
   assert.equal(pose(), 'works')
   run('log')
   assert.equal(pose(), null)
+})
+
+test('memory: reports keep their place, the newest ten stay, and nothing else is lost', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duo-rep-'))
+  for (let i = 1; i <= 12; i++) addReport(dir, `job ${i}\nsecond line`)
+  let t = readFileSync(join(dir, '.duo/combined.md'), 'utf8')
+  assert.equal(t.match(/^- .*job/gm).length, 10)
+  assert.match(t, /## Decisions\s+## Reports\n\n- \S+ job 3 second line[\s\S]*job 12 second line\n\n## Changes\n/)
+  assert.match(readFileSync(join(dir, '.duo/combined-old.md'), 'utf8'), /job 1 [\s\S]*job 2 /)
 })

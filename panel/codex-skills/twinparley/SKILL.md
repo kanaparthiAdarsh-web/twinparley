@@ -6,9 +6,11 @@ description: Claude and Codex as one team. Use when the user says twinparley, te
 **Dashboard:** call `dashboard` with the full path of the open project and open the address in the
 in-app browser, beside the chat. If there is no in-app browser, give the address as a link.
 
-**Team work:** split the job into parts that do not need each other, and call `team_start`. A worker
-cannot see this chat, so write everything it needs in `task`. Then call `team_status` until it no
-longer says working. For a question or a hard choice, leave out `parts` and both agents debate it.
+**Team work:** for a big job, call `team_start` with the whole `goal` and `plan: true`. Both agents
+debate until they agree, split it into phases, pick a model for each, do the work, check it once at
+the end, write a report in `.duo/combined.md` and close their sessions. If the parts are already
+clear, give `parts` instead. Workers cannot see this chat, so write all they need. Then call
+`team_status` until it no longer says working. For a question, give only the `goal`: they debate it.
 Do small jobs yourself: every worker opens a new session, which costs tokens.
 
 **After it:** tell the user what works, what was not checked, and what needs them. If the agents

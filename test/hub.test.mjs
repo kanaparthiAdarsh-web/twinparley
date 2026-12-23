@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { isLimit } from '../panel/scripts/agents.mjs'
 import { talkItOver } from '../panel/scripts/debate.mjs'
-import { current, MODELS, newJob, report, work } from '../panel/scripts/hub.mjs'
+import { current, MODELS, newJob, report, squeeze, work } from '../panel/scripts/hub.mjs'
 
 const NONE = { fiveHour: null, week: null }, FULL = { fiveHour: { used: 100, resetsAt: Date.now() + 3600000 }, week: null }
 const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout }
@@ -197,4 +197,63 @@ test('hub: a comparison measures one agent on the same start and joins only the 
   assert.ok(existsSync(join(dir, 'b.txt')))
   assert.match(report(job), /compared with Claude alone: done, 70 new tokens/)
   assert.throws(() => newJob(dir, { goal: 'x', compare: true }), /needs parts/)
+})
+
+const phase = (name, size, after = []) => ({ name, task: `make ${name}`, after, size })
+// Pretend planning: `plan(info)` answers the lead, `view(info)` the partner.
+const planning = (plan, view, more = {}) => pretend({ ...more, act: i => {
+  if (i.kind === 'work') return more.act ? more.act(i) : put(i, `${/^make (\S+)/m.exec(i.prompt)?.[1] ?? 'fixed'}.txt`, 'x')
+  return i.prompt.startsWith('Plan this job') || /whole (corrected|new) plan/.test(i.prompt) ? { dispute: '', ...plan(i) } : view(i)
+} })
+
+test('hub: the agents argue until they agree, then phases get fitting models, one final check, a report, and all sessions close', async () => {
+  const dir = folder({ mode: 'full', main: 'claude' })
+  let views = 0, closed = 0
+  const use = planning(i => i.prompt.startsWith('Plan') ? { plan: 'first', phases: [phase('a', 'top')] } : { plan: 'second', phases: [phase('a', 'small'), phase('b', 'top', ['a'])] },
+    () => (++views < 2 ? { understood: 'one phase', agree: false, objection: 'too big a model' } : { understood: 'two phases', agree: true, objection: '' }))
+  const session = use.session
+  use.session = (...a) => Object.assign(session(...a), { close: () => closed++ })
+  const job = await go(dir, { plan: true }, use)
+  assert.equal(job.state, 'done', report(job))
+  assert.deepEqual([job.talk.agreed, job.talk.rounds, job.talk.answer], [true, 1, 'second'])
+  const work = use.calls.filter(c => c.kind === 'work'), checks = use.calls.filter(c => c.kind === 'review')
+  assert.deepEqual(work.map(c => c.model), [MODELS.claude[0], MODELS.claude[2]])
+  assert.deepEqual(checks.map(c => [c.agent, c.write, c.model]), [['codex', false, MODELS.codex[2]]], 'one check of everything, by the one who did less')
+  assert.match(checks[0].prompt, /a\.txt[\s\S]*b\.txt/)
+  assert.equal(closed, 5) // two planners, two workers, one checker
+  const shared = readFileSync(join(dir, '.duo/combined.md'), 'utf8')
+  assert.match(shared, /## Reports\n\n- .*Team job done: a goal\. Agreed: second.*Left: nothing\..*\n\n## Changes/)
+})
+
+test('hub: what the final check finds is given out as new work', async () => {
+  const dir = folder({ mode: 'full' })
+  const use = pretend({ act: i => put(i, /^make (\S+)/m.exec(i.prompt)?.[1] ?? 'missing.txt', 'x'), find: () => [{ problem: 'no missing.txt', example: 'open it' }] })
+  const job = await go(dir, { parts: [part('b'), part('c')] }, use)
+  assert.deepEqual(job.parts.map(p => [p.name, p.state]), [['b', 'done'], ['c', 'done'], ['final-check', 'done'], ['fix-check', 'done']])
+  assert.ok(existsSync(join(dir, 'missing.txt')))
+  assert.equal(job.state, 'done')
+  const wrongPoint = await go(folder({ mode: 'full' }), { parts: [part('b'), part('c')] }, pretend({ act: i => { const m = /^make (\S+)/m.exec(i.prompt); if (m) put(i, m[1], 'x') }, find: () => [{ problem: 'p', example: 'e' }] }))
+  assert.deepEqual([wrongPoint.state, wrongPoint.parts.at(-1).note], ['done', 'no change was needed'])
+})
+
+test('hub: no agreement means no work; bad phases are sent back; one agent left plans alone', async () => {
+  const no = planning(() => ({ plan: 'p', phases: [phase('a', 'small')] }), () => ({ understood: 'u', agree: false, objection: 'risky' }))
+  const job = await go(folder({ mode: 'full' }), { plan: true }, no)
+  assert.deepEqual([job.state, job.talk.rounds, job.parts.length], ['needs you', 5, 0])
+  assert.match(report(job), /risky[\s\S]*no work has started/)
+  assert.equal(no.calls.some(c => c.kind === 'work'), false)
+
+  let tries = 0
+  const fixed = planning(() => ({ plan: 'p', phases: [phase(tries++ ? 'a' : 'Bad Name', 'small')] }), () => ({ understood: '', agree: true, objection: '' }))
+  assert.equal((await go(folder({ mode: 'full' }), { plan: true }, fixed)).state, 'done')
+
+  const alone = planning(() => ({ plan: 'p', phases: [phase('a', 'small')] }), () => { throw new Error('usage limit reached') })
+  const one = await go(folder({ mode: 'full', main: 'claude' }), { plan: true }, alone)
+  assert.equal(one.state, 'done', report(one))
+  assert.match(report(one), /Claude planned alone, because Codex cannot work now/)
+})
+
+test('test output for workers keeps failures and drops passing and repeated lines', () => {
+  const out = squeeze(`${'✔ fine\n'.repeat(500)}\x1b[31m✖ broken\x1b[0m\nexpected 1\nexpected 1\n\nnot ok 4 - x\nok 5 - y`)
+  assert.equal(out, '✖ broken\nexpected 1\nnot ok 4 - x')
 })

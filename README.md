@@ -3,9 +3,9 @@
 twinparley lets Claude Code and Codex work together in a Git project. See the
 [panel guide](panel/README.md) for setup, team jobs, and token graphs.
 The dashboard shows 14 days of team token use. Ask for Compare to measure the
-team against a solo run. This uses extra tokens. In the first real
-comparison, a small two-part job, the team used 168% more tokens than Codex alone
-(63k and 24k), and both passed the tests. Keep small jobs with one agent.
+team against a solo run. This uses extra tokens. On one small
+two-part job, the team used 53% more tokens than Codex alone (36k and 23k), and both
+passed the tests. A big job is not measured yet. Keep small jobs with one agent.
 
 Claude Code uses `.claude-plugin/marketplace.json` and Codex uses
 `.agents/plugins/marketplace.json`. Both point to the same plugin.

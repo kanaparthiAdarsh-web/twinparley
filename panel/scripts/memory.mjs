@@ -95,6 +95,23 @@ export function log(cwd, agent, answer, when = new Date()) {
   })
 }
 
+// One line for a finished job, so its sessions can be closed. The newest ten stay in combined.md.
+export function addReport(cwd, words, when = new Date()) {
+  const shared = join(cwd, '.duo'), file = join(shared, 'combined.md')
+  mkdirSync(shared, { recursive: true })
+  locked(shared, () => {
+    let text = existsSync(file) ? readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : HEAD
+    if (!/^## Reports[ \t]*$/m.test(text)) text = /^## Changes/m.test(text) ? text.replace(/^## Changes/m, '## Reports\n\n## Changes') : `${text.trimEnd()}\n\n## Reports\n`
+    const [top, rest] = text.split(/^## Reports[ \t]*\n/m), end = rest.search(/^## /m)
+    const p = n => String(n).padStart(2, '0')
+    const lines = [...(end < 0 ? rest : rest.slice(0, end)).split('\n').filter(l => l.trim()),
+      `- ${when.getFullYear()}-${p(when.getMonth() + 1)}-${p(when.getDate())} ${words.replace(/\s+/g, ' ').trim()}`]
+    if (lines.length > 10) appendFileSync(join(shared, 'combined-old.md'), lines.slice(0, -10).join('\n') + '\n')
+    writeFileSync(file + '.new', `${top.trimEnd()}\n\n## Reports\n\n${lines.slice(-10).join('\n')}\n${end < 0 ? '' : '\n' + rest.slice(end)}`)
+    renameSync(file + '.new', file)
+  })
+}
+
 export function read(cwd) {
   try { return readFileSync(join(cwd, '.duo', 'combined.md'), 'utf8').slice(0, 12000) } catch { return '' }
 }

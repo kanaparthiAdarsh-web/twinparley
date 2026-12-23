@@ -1,6 +1,6 @@
 // Talks to the real Codex and Claude command-line tools. Each session exposes ask(prompt, schema).
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -79,7 +79,7 @@ function noTrustEntry(cwd) {
 
 export function codexSession(cwd, { write = true } = {}) {
   let id, before = { input: 0, cached: 0, output: 0 }
-  return async function ask(prompt, schema, timeoutMs, model = MODELS.codex) {
+  return async function ask(prompt, schema, timeoutMs, model = MODELS.codex, effort) {
     const dir = mkdtempSync(join(tmpdir(), 'duo-io-'))
     try {
       const last = join(dir, 'last.txt')
@@ -87,6 +87,7 @@ export function codexSession(cwd, { write = true } = {}) {
         '--disable', 'plugins', '--disable', 'apps', '--json', '-o', last]
       // Without a named sandbox type, Codex on Windows quietly becomes read-only.
       if (process.platform === 'win32') args.push('-c', 'windows.sandbox="elevated"')
+      if (effort) args.push('-c', `model_reasoning_effort="${effort}"`)
       if (schema) {
         writeFileSync(join(dir, 'schema.json'), JSON.stringify(schema))
         args.push('--output-schema', join(dir, 'schema.json'))
@@ -109,12 +110,13 @@ export function codexSession(cwd, { write = true } = {}) {
 
 export function claudeSession(cwd, { write = false } = {}) {
   let id
-  return async function ask(prompt, schema, timeoutMs, model = MODELS.claude) {
+  async function ask(prompt, schema, timeoutMs, model = MODELS.claude, effort) {
     // Never a command tool: Claude has no sandbox for commands on Windows. It edits only inside cwd.
     const args = ['-p', '--model', model, '--tools', write ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep', '--setting-sources', '',
       ...(write ? ['--permission-mode', 'acceptEdits'] : []),
       '--strict-mcp-config', '--output-format', 'json']
     if (schema) args.push('--json-schema', JSON.stringify(schema))
+    if (effort) args.push('--effort', effort)
     if (id) args.push('--resume', id)
     const r = await run('claude', args, { input: prompt, cwd, timeoutMs })
     let j
@@ -129,4 +131,12 @@ export function claudeSession(cwd, { write = false } = {}) {
       raw: r.out,
     }
   }
+  // Removes only this session's own chat file. Codex keeps such sessions out of its chat list by itself.
+  ask.close = () => {
+    if (!id) return
+    const dir = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects', resolve(cwd).replace(/[^a-zA-Z0-9]/g, '-'))
+    rmSync(join(dir, `${id}.jsonl`), { force: true })
+    try { rmdirSync(dir) } catch {} // stays if it holds other chats
+  }
+  return ask
 }

@@ -125,11 +125,12 @@ const TOOLS = [{
   inputSchema: text({ id: { type: 'string' }, user_approved: { type: 'boolean', description: 'True only if the user approved this held skill in the chat' } }, ['id']),
 }, {
   name: 'team_start',
-  description: 'Let Claude and Codex work as a team on this project, in the background. Give 1 to 12 parts; parts that do not need each other run at the same time, each in its own copy, then get tested, checked by the other agent and joined. Without parts, both agents debate the goal and return one answer. Use it when the user asks for both agents, or the job has separate, sizeable parts. It opens new sessions that cost tokens, so do small jobs yourself. Then call team_status.',
+  description: 'Let Claude and Codex work as a team on this project, in the background. Give 1 to 12 parts; parts that do not need each other run at the same time, each in its own copy, then get tested, checked by the other agent and joined. With plan: true and no parts, both agents debate a plan until they agree, split it into phases and pick a model for each. Without either, they debate the goal as a question and return one answer. At the end one agent checks everything, a short report goes in .duo/combined.md and all worker sessions close. Use it when the user asks for both agents, or the job has separate, sizeable parts. It opens new sessions that cost tokens, so do small jobs yourself. Then call team_status.',
   inputSchema: text({
     project: { type: 'string', description: 'Full path of the open project folder' },
     goal: { type: 'string', description: 'The whole job, or the question to debate' },
-    parts: { type: 'array', items: text({ name: { type: 'string', description: 'Short, like menu-page' }, task: { type: 'string', description: 'Everything the worker must know; it cannot see this chat' }, after: { type: 'array', items: { type: 'string' }, description: 'Parts that must finish first' }, skill: { type: 'string', description: 'Id from find_skill, if one fits' } }, ['name', 'task']) },
+    parts: { type: 'array', items: text({ name: { type: 'string', description: 'Short, like menu-page' }, task: { type: 'string', description: 'Everything the worker must know; it cannot see this chat' }, after: { type: 'array', items: { type: 'string' }, description: 'Parts that must finish first' }, skill: { type: 'string', description: 'Id from find_skill, if one fits' }, size: { type: 'string', enum: ['small', 'normal', 'top'], description: 'Model size. Leave out for the smallest that the mode allows; top only for hard work' } }, ['name', 'task']) },
+    plan: { type: 'boolean', description: 'The agents plan and split a big job themselves. Leave parts out' },
     test: { type: 'string', description: 'Command that must pass, such as npm test' },
     compare: { type: 'boolean', description: 'Only if the user asks: one agent also does the whole job alone, to measure which uses fewer tokens. Costs extra' },
   }, ['project', 'goal']),
@@ -154,7 +155,7 @@ function serve() {
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
     if (m.method === 'initialize' && /codex/i.test(m.params?.clientInfo?.name ?? '')) driver = 'codex'
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.6.1' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.7.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
