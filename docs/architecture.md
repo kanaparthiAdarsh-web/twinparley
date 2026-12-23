@@ -211,6 +211,51 @@ sandbox does not work directly on Windows. A switch applies to the next part. Wo
 running finishes first, so nothing is lost. The hub suggests a switch when one app is near
 its limit, but never switches by itself.
 
+## Panel and connection
+
+A first version of the panel is in [panel/](../panel). It sits above the Claude Code message
+box. Working now: connection status, both apps' limits, `Connect`, `Customize`, saved choices.
+
+| Part | Status |
+|---|---|
+| Green dot for each agent | Working |
+| `Connect` opens Codex's own sign-in in the browser. You sign in; no password passes through us | Built; the sign-in itself is not tested, because Codex is already signed in |
+| Limits, chat context and cost | Working |
+| Mode and main agent | Saved only; the hub will act on them |
+| Two characters talking | Drawn; they move while Claude works. Real debate turns come with the hub |
+| Sessions, workers, tools and saved-token graphs | Come with the hub |
+| Setup page with steps and a prompt to paste into Codex | Comes with the hub, since the prompt has to install it |
+
+## Sharing the work between both limits
+
+"Equal" means both limits run down at a similar rate, not the same number of tokens, because
+the plans differ in size.
+
+1. In `Both`, a new part goes to the agent whose tightest limit (5-hour or weekly) is less
+   used. When they are within 5 points, the agent with the better tryout score gets it.
+2. Each agent has a queue. If it is busy, the part waits. It is not started twice.
+3. Before a part starts, the hub checks that enough of the limit is left. If not, the part
+   moves to the other agent, or waits for the reset time shown on the panel.
+4. Progress is saved after every part, so if a session does stop early, the next one
+   continues from the last finished part instead of starting again.
+
+## One shared folder
+
+Both agents use `.duo/` in the project, so neither has to be sent the whole conversation:
+
+```
+.duo/
+  settings.json          mode and main agent
+  jobs/<date>-<name>/    one folder per job, never reused
+    plan.md              agreed plan and decisions
+    reports/             six-line report from each part
+    details/             long output, opened only when needed
+```
+
+An agent is given the job folder and reads only the file it needs. Reading a file still uses
+tokens, so the saving comes from short files, not from the folder itself. `.duo/` is ignored
+by Git, so private work is not pushed.
+
 ## Graphs
 
 | Graph | What it shows |
