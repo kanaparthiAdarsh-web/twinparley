@@ -3,6 +3,7 @@
 // because many licences do not allow it; they are fetched one at a time when needed.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { describe } from '../panel/scripts/skills.mjs'
 
 const root = new URL('../', import.meta.url)
 const { domains } = JSON.parse(readFileSync(new URL('catalogue/skills.json', root), 'utf8'))
@@ -14,12 +15,6 @@ export const WARNINGS = {
   'tells the agent to hide something from you': /\b(do not|don't|never)\s+(tell|inform|mention (this|it) to|reveal (this|it) to)\s+the\s+user\b/i,
   'runs a script straight from the internet': /\b(curl|wget|iwr|irm|Invoke-WebRequest)\b[^\n|]*\|\s*(sudo\s+)?(ba|z)?(sh|iex|python3?|node)\b/i,
   'turns off permission checks': /--dangerously-skip-permissions|--dangerously-bypass|--yolo\b|bypassPermissions/i,
-}
-
-export function describe(text) {
-  const head = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? ''
-  const at = /^description:[ \t]*(.*(?:\r?\n[ \t]+.*)*)/m.exec(head)?.[1] ?? ''
-  return at.replace(/^[>|][+-]?\s*/, '').replace(/\s+/g, ' ').trim().replace(/^(["'])(.*)\1$/, '$2').slice(0, 300)
 }
 
 export async function build() {

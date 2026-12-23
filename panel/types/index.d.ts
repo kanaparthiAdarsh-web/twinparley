@@ -3,9 +3,13 @@ export type Limits = { fiveHour: Limit | null; week: Limit | null } // null mean
 export type Codex = { state: 'checking' | 'connected' | 'signed-out' | 'missing' | 'signing-in'; limits: Limits }
 export type Claude = { limits: Limits; context: number | null; cost: number | null; now: number }
 export type Choices = { mode: 'off' | 'light' | 'full' | 'ultra'; main: 'claude' | 'codex' | 'both' }
-export type Tiles = { limits: boolean; logos: boolean; plugins: boolean; 'auto-compress': boolean }
+export type Tiles = { limits: boolean; animation: boolean; 'auto-compress': boolean }
+export type View = 'figures' | 'full' | 'hidden'
+// Written by the hub while the agents disagree, and removed when it is settled.
+export type Debate = { at: number; topic: string; claude: string; codex: string }
+export type Preview = 'claude-thinks' | 'claude-types' | 'codex-works' | 'together' | 'conflict'
 // What another plugin's own panel reports, in its own numbers.
-export type Other = { plugin: string; name: string; facts: [string, string][]; daily?: number[] }
+export type Other = { plugin: string; name: string; facts: [string, string][]; alert?: string; daily?: number[] }
 
 declare module 'claude-code' {
   interface PluginState {
@@ -16,7 +20,11 @@ declare module 'claude-code' {
       tiles: Tiles
       isCustomizing: boolean
       isHidden: boolean
-      opened: string[] // other plugins' panels shown in full
+      pose: 'thinks' | 'types' | null
+      codexBusy: { pose?: string; at?: number } | null
+      debate: Debate | null
+      preview: Preview | null
+      views: Record<string, View> // how each other plugin is shown
     }
   }
 }

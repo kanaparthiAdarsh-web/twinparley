@@ -4,8 +4,8 @@ Shows Claude and Codex side by side: whether each is connected, how much of its 
 weekly limit is used, the mode and the main agent. Reading the limits makes no model call.
 
 - **Claude Code:** a small panel above the message box. It also shows the figures of Ponytail
-  and Token Optimizer if they are installed; `Open` brings their own panels back. Panels of
-  other plugins are left as they are. `/twinparley` hides or shows it.
+  and Token Optimizer if they are installed. In `Customize`, each other plugin can be `figures`,
+  `full` or `hidden`. A hidden Ponytail or Token Optimizer comes back by itself when it has an alert. `/twinparley` hides or shows it.
 - **Codex:** Codex does not let plugins draw a panel, so the same information is a small page
   for its in-app browser. Say "open the twinparley dashboard". The page is served on this
   computer only, while that Codex session is open.
@@ -22,6 +22,13 @@ version that was indexed, and kept in `~/.twinparley/skills`. 26 with risky word
 back until you approve them. The check finds common tricks; it does not prove a skill is safe.
 `catalogue/build-index.mjs` rebuilds the index.
 
+**Skills of other plugins:** a skill installed in Claude Code or Codex can be found and used from
+both. A plugin's own tools, hooks and panels still work only in the app it was made for.
+
+**Animation:** thinking, working on files, Codex working, both working, and a small window when
+the agents disagree. It follows real activity. The hub that lets them debate is not built yet, so
+the last one only shows through `Customize`, `Preview animations`.
+
 **Compressing:** in Claude Code, a chat that is at least 50% full is compressed when a turn
 finishes, at most once in 30 minutes. `Customize` turns it off. Codex compresses by itself.
 
@@ -29,7 +36,7 @@ finishes, at most once in 30 minutes. `Customize` turns it off. Codex compresses
 have, it says work stops, and when the first is back.
 
 **Install in Codex:** add this repository as a plugin marketplace, add `twinparley`, then
-approve its two hooks when Codex asks (`/hooks`). They read and update the shared memory.
+approve its four hooks when Codex asks (`/hooks`). They read and update the shared memory, and tell the dashboards when Codex is working.
 
 Both use the project's `.duo/` folder. This is a preview: the mode and main agent are saved,
 but nothing acts on them yet. Needs Node.

@@ -236,7 +236,9 @@ box. Working now: connection status, both apps' limits, `Connect`, `Customize`, 
 | Green dot for each agent | Working |
 | `Connect` opens Codex's own sign-in in the browser. You sign in; no password passes through us | Built; the sign-in itself is not tested, because Codex is already signed in |
 | Limits, chat context and cost | Working |
-| Figures from Ponytail and Token Optimizer, their panels folded away | Working; other plugins' panels are left whole |
+| Other plugins shown as figures, full or hidden; hidden ones return on an alert | Built; figures and alerts for Ponytail and Token Optimizer only |
+| Skills installed in either app, usable from both | Working; a plugin's own tools, hooks and panels do not carry over |
+| Animations of real activity | Built; the disagreement window waits for the hub |
 | Codex: the same dashboard as a page in its in-app browser | Built; Codex does not let plugins draw panels yet |
 | 1,200 skills found and opened on demand | Working in both apps |
 | Shared memory `.duo/combined.md`, written by a script after each turn | Built for both apps |
@@ -351,3 +353,9 @@ Node only, with no extra packages.
 | Installing from GitHub and with `npx` | Not tested; needs the repo |
 | Claude and Codex debating through the hub | Not tested; first build step |
 | How many tokens it reduces | Unknown until Compare has run |
+
+## Later: open problems with a reward
+
+An idea to try once the hub works: give both agents a public bounty problem and see whether two
+do better than one. Start with a small one that has an automatic check. The user creates any
+account, reads the rules on AI help, and approves every submission.

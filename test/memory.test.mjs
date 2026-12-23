@@ -63,3 +63,19 @@ test('memory: gist is one short plain sentence', () => {
   assert.equal(gist(null), '')
   assert.equal(gist('a'.repeat(500)).length, 160)
 })
+
+test('memory: Codex says when it works and when it stops, only where the shared folder exists', async () => {
+  const { spawnSync } = await import('node:child_process')
+  const { mkdtempSync, mkdirSync, readFileSync, existsSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const cwd = mkdtempSync(join((await import('node:os')).tmpdir(), 'duo-busy-'))
+  const run = what => spawnSync(process.execPath, [join(import.meta.dirname, '../panel/scripts/memory.mjs'), what, 'Codex'], { cwd, input: JSON.stringify({ cwd }), encoding: 'utf8' })
+  const pose = () => JSON.parse(readFileSync(join(cwd, '.duo/busy-codex.json'), 'utf8')).pose
+  assert.equal(run('busy').status, 0)
+  assert.equal(existsSync(join(cwd, '.duo')), false)
+  mkdirSync(join(cwd, '.duo'))
+  assert.deepEqual(JSON.parse(run('busy').stdout), {})
+  assert.equal(pose(), 'works')
+  run('log')
+  assert.equal(pose(), null)
+})

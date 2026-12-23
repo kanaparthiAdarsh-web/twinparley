@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { test } from 'node:test'
+import { scene } from '../panel/scripts/duo.mjs'
 import { dashboard } from '../panel/scripts/server.mjs'
 
 const none = { fiveHour: null, week: null }
@@ -65,4 +66,14 @@ test('the server answers the way the apps ask', async () => {
   assert.match(answers[3].result.content[0].text, /postgres/i)
   assert.ok(answers[4].result.isError && answers[5].result.isError)
   assert.ok(answers[6].error)
+})
+
+test('the scene shows who is really working, and forgets an app that closed', () => {
+  const now = 1e9, c = pose => ({ pose, at: now }), x = { pose: 'works', at: now }
+  assert.equal(scene(null, null, null, now), 'rest')
+  assert.equal(scene(c('types'), null, null, now), 'claude-types')
+  assert.equal(scene(c(null), x, null, now), 'codex-works')
+  assert.equal(scene(c('thinks'), x, null, now), 'together')
+  assert.equal(scene(c('thinks'), x, { at: now }, now), 'conflict')
+  assert.equal(scene({ pose: 'types', at: 1 }, { pose: 'works', at: 1 }, { at: 1 }, now), 'rest')
 })

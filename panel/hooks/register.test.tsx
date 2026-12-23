@@ -9,6 +9,7 @@ const BAND = {
 const limits = { fiveHour: { used: 21, resetsAt: 7200000 }, week: { used: 96, resetsAt: 0 } }
 
 test('shows Codex limits, and unknown when Claude has none', async ($, on) => {
+  mock.clock(on)
   on('state.get', (_, e) => ({ value: { value: e.key === 'codex' ? { state: 'connected', limits } : undefined, version: 1 } }))
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...BAND, surface })
@@ -20,6 +21,7 @@ test('shows Codex limits, and unknown when Claude has none', async ($, on) => {
 })
 
 test('offers Connect when Codex is signed out', async ($, on) => {
+  mock.clock(on)
   on('state.get', (_, e) => ({ value: { value: e.key === 'codex' ? { state: 'signed-out', limits: { fiveHour: null, week: null } } : undefined, version: 1 } }))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   expect(await ui.find({ type: 'Button', key: 'connect' })).toBeTruthy()
@@ -27,6 +29,7 @@ test('offers Connect when Codex is signed out', async ($, on) => {
 })
 
 test('choosing a main agent saves it in the shared folder', async ($, on) => {
+  mock.clock(on)
   const writes: string[] = []
   on('fs.write', (_, e) => { writes.push(JSON.stringify(e)); return { value: undefined } })
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -42,26 +45,36 @@ const BANDS: Record<string, unknown> = {
   session: { quality: { score: 79, grade: 'B' }, contextPercent: 36, cacheLifetime: '1h', savings: null },
 }
 
-test('shows the exact figures of other panels, and Open remembers the press', async ($, on) => {
-  let list: string[] = []
-  on('state.get', (_, e) => ({ value: { value: e.key === 'opened' ? list : BANDS[e.key], version: 1 } }))
-  on('state.set', (_, e) => { if (e.key === 'opened') list = e.value as string[]; return { value: { isSet: true, version: 2 } } })
-  for (const surface of ['terminal', 'desktop'] as const) {
-    list = []
-    const ui = await $.ui.mount({ ...BAND, surface })
-    for (const text of [/^\$10\.92 cost/, /^15\.0M tokens/, /^16 passed tests/, /^79 \(B\) quality/]) expect(await ui.find({ type: 'Text', text })).toBeTruthy()
-    await ui.press({ key: 'open-ponytail' })
-    expect(list).toEqual(['ponytail'])
+test('other plugins show as exact figures, or hidden until they have an alert', async ($, on) => {
+  mock.clock(on)
+  let views: Record<string, string> = {}, tests: unknown = { state: 'pass', passed: 16 }
+  on('state.get', (_, e) => ({ value: { version: 1, value: e.key === 'views' ? views : e.key === 'isCustomizing' ? true : (e.key as string) === 'band' ? { ...(BANDS.band as object), tests } : BANDS[e.key] } }))
+  on('state.set', (_, e) => { if (e.key === 'views') views = e.value as Record<string, string>; return { value: { isSet: true, version: 2 } } })
+  on('store.set', () => ({ value: undefined }) as any)
+  const see = async (text: RegExp) => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    const found = Boolean(await ui.find({ type: 'Text', text }))
     await ui.unmount()
+    return found
   }
+  for (const text of [/^cost \$10\.92/, /^tokens 15\.0M/, /^tests 16 passed/, /^quality 79 \(B\)/]) expect(await see(text)).toBe(true)
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'view-ponytail-hidden' })
+  await ui.unmount()
+  expect(views).toEqual({ ponytail: 'hidden' })
+  expect(await see(/^cost/)).toBe(false)
+  tests = { state: 'fail', failed: 2 }
+  expect(await see(/^tests are failing/)).toBe(true)
+  expect(await see(/^tests 2 failed/)).toBe(true)
 })
 
-test('hides only panels whose figures we show, and only while ours is there', () => {
+test('panels: figures replace the ones we can read, others stay whole, and choices win', () => {
   const rows = ['ponytail', 'mystery', 'twinparley'].map(plugin => ({ plugin }))
-  const names = (r: { plugin: string }[]) => r.map(x => x.plugin)
-  expect(names(arrange(rows, ['ponytail'], []))).toEqual(['twinparley', 'mystery'])
-  expect(names(arrange(rows, ['ponytail'], ['ponytail']))).toEqual(['twinparley', 'ponytail', 'mystery'])
-  expect(names(arrange(rows.slice(0, 2), ['ponytail'], []))).toEqual(['ponytail', 'mystery'])
+  const names = (views: any, r = rows) => arrange(r, ['ponytail'], views).map(x => x.plugin)
+  expect(names({})).toEqual(['twinparley', 'mystery'])
+  expect(names({ ponytail: 'full' })).toEqual(['twinparley', 'ponytail', 'mystery'])
+  expect(names({ mystery: 'hidden' })).toEqual(['twinparley'])
+  expect(names({ mystery: 'hidden' }, rows.slice(0, 2))).toEqual(['ponytail', 'mystery'])
 })
 
 test('a ring draws nothing for unknown and never more than full', () => {
@@ -76,6 +89,7 @@ test('fields another plugin drops or changes are left out', () => {
 })
 
 test('says who carries on when a limit is used up, and stops when both are', async ($, on) => {
+  mock.clock(on)
   const full = { fiveHour: { used: 100, resetsAt: 7200000 }, week: null }
   let both = false
   on('state.get', (_, e) => ({ value: { version: 1, value:
@@ -106,3 +120,28 @@ for (const [percent, times] of [[49, 0], [50, 1]] as const) {
     expect(logged.filter(l => l.includes('memory.mjs') && l.includes('Done.')).length).toBe(1)
   })
 }
+
+test('the picture follows real work: thinking, then typing while a tool runs, then rest', async ($, on) => {
+  const clock = mock.clock(on)
+  mock.store(on)
+  on('process.run', () => ({ value: { exitCode: 0, stdout: '{}', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 100, percent: 1 }, rateLimits: [] } }))
+  on('prompt.submit', (_, e) => ({ text: e.text }) as any)
+  on('turn.complete', () => ({ text: '' }) as any)
+  const alt = async (isWorking: boolean) => {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, isWorking } })
+    const found = await ui.find({ type: 'Svg', props: { width: 96 } } as any)
+    await ui.unmount()
+    return (found?.props as any)?.alt
+  }
+  let during: string | undefined
+  on('tool.call', async () => { during = await alt(true); return { result: {} } as any })
+  expect(await alt(false)).toBe('Claude and Codex are ready')
+  await $.prompt.submit({ text: 'hi' } as any)
+  expect(await alt(true)).toBe('Claude is thinking')
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
+  expect(during).toBe('Claude is working on files')
+  await clock.advance(2000)
+  await clock.settle()
+  expect(await alt(true)).toBe('Claude is thinking')
+})

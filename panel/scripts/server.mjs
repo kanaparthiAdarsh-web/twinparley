@@ -8,6 +8,7 @@ import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { codexLogin, codexStatus } from './codex.mjs'
 import { find, line, open as openSkill } from './skills.mjs'
+import { duo, SAYS, scene } from './duo.mjs'
 import { whoCanWork } from './who.mjs'
 import { CLAUDE, CODEX } from '../hooks/logos.mjs'
 
@@ -57,6 +58,11 @@ export function dashboard(project, agents = { codexStatus, claudeState }) {
         const seen = json(join(shared, 'claude.json')), none = { fiveHour: null, week: null }
         return reply(200, { project: basename(project), ...s, seen, choices: choices(), now: Date.now(), who: whoCanWork(seen?.limits ?? none, s.codex.limits, Date.now()) })
       }
+      if (req.method === 'GET' && req.url === '/scene') {
+        const part = name => json(join(shared, name)), debate = part('debate.json')
+        const name = scene(part('busy-claude.json'), part('busy-codex.json'), debate, Date.now())
+        return reply(200, { name, says: SAYS[name], picture: duo(name, 144), debate: name === 'conflict' ? debate : null })
+      }
       if (req.method === 'POST' && req.url === '/choose') {
         let body = ''
         for await (const d of req) if ((body += d).length > 1000) return reply(413, { error: 'too long' })
@@ -88,7 +94,7 @@ export function dashboard(project, agents = { codexStatus, claudeState }) {
 const text = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false })
 const TOOLS = [{
   name: 'find_skill',
-  description: 'Search 1,200 expert skills (tech, design, frontend, backend, infrastructure, trading, motion, editing, testing, security, marketing, automation). Use before specialised work. Returns the 5 best matches.',
+  description: 'Search all installed skills and 1,200 more (tech, design, frontend, backend, infrastructure, trading, motion, editing, testing, security, marketing, automation). Use before specialised work. Returns the 5 best matches.',
   inputSchema: text({ task: { type: 'string', description: 'The job in a few English keywords' } }, ['task']),
 }, {
   name: 'open_skill',
@@ -109,7 +115,7 @@ function serve() {
     let m
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.3.0' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.4.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
