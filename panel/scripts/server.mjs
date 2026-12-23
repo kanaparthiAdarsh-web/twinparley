@@ -154,7 +154,7 @@ function serve() {
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
     if (m.method === 'initialize' && /codex/i.test(m.params?.clientInfo?.name ?? '')) driver = 'codex'
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.6.0' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.6.1' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
