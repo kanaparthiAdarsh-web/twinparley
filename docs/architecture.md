@@ -107,7 +107,10 @@ agent. Its use is a second look, and carrying on when one app is out of limit.
 
 - **Lead:** Claude or Codex does the writing; with Both, the one with fewer parts, then the one with more limit left.
 - **One part only:** the other agent checks that part; there is no separate final check.
-- **Tests fail:** the same agent tries again with a stronger model, at most three tries. Work that still
+- **One agent by default:** both apps are told to work alone, unless you ask for a team or the tests still fail
+  after three tries. Then `partner` gives that one part to the other agent, without a second check.
+- **Tests fail:** the same agent tries again with a stronger model. The third and last try goes to the other
+  agent, if it can work. Work that still
   fails is not joined; it is kept as a patch in the job's folder.
 - **Limit used up:** the other agent carries on from the same files. Both used up: the job pauses.
 - **Safety:** workers get a copy with unsaved work included. Joining never touches commits, branches or

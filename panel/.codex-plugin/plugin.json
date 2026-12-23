@@ -1,1 +1,1 @@
-{ "name": "twinparley", "version": "0.7.1", "description": "Claude and Codex side by side: 1,200 skills on demand, shared memory, limits, mode and main agent.", "mcpServers": "./codex-mcp.json", "skills": "./codex-skills/", "hooks": "./codex-hooks.json" }
+{ "name": "twinparley", "version": "0.8.0", "description": "Claude and Codex side by side: 1,200 skills on demand, shared memory, limits, mode and main agent.", "mcpServers": "./codex-mcp.json", "skills": "./codex-skills/", "hooks": "./codex-hooks.json" }

@@ -90,7 +90,8 @@ test('hub: a failing test moves up to stronger models, then stops without joinin
   const dir2 = folder({ mode: 'light', main: 'codex' })
   const bad = pretend({ act: i => put(i, 'b.txt', `${i.turn}`), test: () => ({ ok: false, tail: 'boom' }) })
   const job = await go(dir2, { parts: [part('b'), part('c', { after: ['b'] })], test: 't' }, bad)
-  assert.deepEqual(bad.calls.map(c => c.model), MODELS.codex)
+  assert.deepEqual(bad.calls.map(c => c.model), [...MODELS.codex.slice(0, 2), MODELS.claude[2]], 'the last try goes to the other agent')
+  assert.match(bad.calls[2].prompt, /make b[\s\S]*Codex did this part[\s\S]*boom/)
   assert.deepEqual(job.parts.map(p => p.state), ['failed', 'skipped'])
   assert.equal(existsSync(join(dir2, 'b.txt')), false)
 })
@@ -256,4 +257,16 @@ test('hub: no agreement means no work; bad phases are sent back; one agent left 
 test('test output for workers keeps failures and drops passing and repeated lines', () => {
   const out = squeeze(`${'✔ fine\n'.repeat(500)}\x1b[31m✖ broken\x1b[0m\nexpected 1\nexpected 1\n\nnot ok 4 - x\nok 5 - y`)
   assert.equal(out, '✖ broken\nexpected 1\nnot ok 4 - x')
+})
+
+test('hub: a stuck agent hands one part to the other, on its normal model and without a second check', async () => {
+  const dir = folder({ mode: 'full', main: 'claude' })
+  const use = pretend({ act: i => put(i, 'b.txt', 'x') })
+  const job = await work(dir, newJob(dir, { goal: 'g', parts: [part('b')], partner: true }, 'claude'), use)
+  assert.deepEqual([job.state, ...use.calls.map(c => c.model)], ['done', MODELS.codex[1]])
+  assert.throws(() => newJob(dir, { goal: 'g', partner: true }), /needs a part/)
+  // With nobody else left, the same agent keeps its last try.
+  const one = pretend({ act: i => put(i, 'c.txt', `${i.turn}`), limits: { claude: FULL, codex: NONE }, test: cwd => ({ ok: readFileSync(join(cwd, 'c.txt'), 'utf8') === '3', tail: 'boom' }) })
+  const last = await go(folder({ mode: 'light' }), { parts: [part('c')], test: 't' }, one)
+  assert.deepEqual([last.state, ...one.calls.map(c => c.model)], ['done', ...MODELS.codex])
 })

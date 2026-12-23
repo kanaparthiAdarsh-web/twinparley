@@ -25,6 +25,11 @@ back until you approve them. The check finds common tricks; it does not prove a 
 **Skills of other plugins:** a skill installed in Claude Code or Codex can be found and used from
 both. A plugin's own tools, hooks and panels still work only in the app it was made for.
 
+**One agent by default:** the app you type in does the work alone, because in every measured job a team
+used more tokens. The other agent steps in only when you ask, when the tests still fail after three
+tries, or when a team worker runs out of limit. If the app you type in runs out itself, carry on in the
+other one: `.duo/combined.md` tells it what was done.
+
 **Team work:** ask either app to "use both agents" or to "debate" something. Claude and Codex get
 separate parts, and the finished work arrives as unstaged changes. For a big job they first debate
 a plan until both agree, split it into phases and pick a small, normal or top model for each. At the

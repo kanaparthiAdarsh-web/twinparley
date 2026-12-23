@@ -70,14 +70,19 @@ function wrong(parts) {
 const OWN = ['fix-joined', 'final-check', 'fix-check'] // parts the hub adds itself
 const toParts = parts => parts.map(p => ({ name: p.name, task: p.task, after: p.after ?? [], skill: p.skill ?? null, want: p.size ?? null, state: 'waiting' }))
 
-export function newJob(project, { goal, parts = [], plan = false, test, compare = false }, driver = 'claude') {
-  const { mode, lead } = settings(project)
+export function newJob(project, { goal, parts = [], plan = false, test, compare = false, partner = false }, driver = 'claude') {
+  let { mode, lead } = settings(project)
   if (mode === 'off') throw new Error('twinparley is off in this project. Do the work alone, or the user can choose another mode in the panel.')
   if (typeof goal !== 'string' || !goal.trim()) throw new Error('goal is empty')
   const bad = wrong(parts)
   if (bad) throw new Error(bad)
   if (plan && parts.length) throw new Error('give parts, or plan: true to let the agents make them, not both')
   if (compare && !parts.length && !plan) throw new Error('a comparison needs parts or a plan, not a debate')
+  // The app you typed in is stuck: the other one does it, on its normal model. No second check, that one is watching.
+  if (partner) {
+    if (!parts.length) throw new Error('partner needs a part that says what to do')
+    mode = 'light'; lead = OTHER[driver]; parts = parts.map(p => ({ ...p, size: p.size ?? 'normal' }))
+  }
   if (current(project)?.state === 'working') throw new Error('A team job is already running here. Wait for it with team_status, or stop it.')
   const at = Date.now()
   return { id: new Date(at).toISOString().slice(0, 19).replace(/[:T]/g, '-'), goal, plan, test: test || null, mode, lead, driver, state: 'working', at, started: at, pid: 0, note: '', tokens: { claude: 0, codex: 0 }, cached: { claude: 0, codex: 0 },
@@ -302,8 +307,19 @@ export async function work(project, job, use = real) {
       let t = await check(part, copy, result)
       const repair = async () => {
         for (let i = 1; t.ok === false && i < TRIES; i++) {
-          part.size = Math.min(2, part.size + 1); note() // a stronger model each time
-          fill(await tell(`The tests fail. Find the cause and fix it; do not weaken a test to make it pass. End of the output:\n${t.tail}`))
+          part.size = Math.min(2, part.size + 1) // a stronger model each time
+          // The last try goes to the other agent: it may see what this one keeps missing.
+          const next = i === TRIES - 1 ? await choose(agent, true).catch(() => null) : null
+          let from = ''
+          if (next) {
+            from = `${NAME[agent]} did this part, but could not make the tests pass. Its work is in the folder.\n`
+            part.note = `${NAME[agent]} could not make the tests pass, so ${NAME[next]} tried`
+            load[agent]--; agent = next; ask = null
+            Object.assign(part, { agent, now: agent })
+          }
+          note()
+          const words = `${from}The tests fail. Find the cause and fix it; do not weaken a test to make it pass. End of the output:\n${t.tail}`
+          fill(await tell(words, next ? words : ''))
           result = copies.take(copy)
           if (!result) throw new Error('it changed no files')
           t = await check(part, copy, result)
