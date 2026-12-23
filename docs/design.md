@@ -1,7 +1,8 @@
 # twinparley: design
 
-Status: the proof was approved and built on 2026-12-23. Everything below "Proof first" is
-the full product, and is built only if the proof shows two agents are worth it.
+Status: the first plan, kept as a record. Much of it is not built: approvals in the dashboard, tryouts,
+break-it testers, launch and sales, trading. What exists today is in [architecture](architecture.md) and
+the [README](../README.md).
 The name changed from duo-debate to twinparley. You still type `duo` for commands.
 How the parts fit together: [architecture](architecture.md). The skills:
 [catalogue](skill-catalogue.md).
@@ -255,8 +256,6 @@ Each version is usable by itself and is approved separately.
 Built with Node, which is already installed, and no extra packages. Progress is saved in
 a `.duo` folder in the project so a stopped run can continue. Tests use fake agents, so
 they cost no tokens; one small live run proves the real connection.
-
-GitHub: a new **private** repo named `twinparley`.
 
 ## Known and not known
 

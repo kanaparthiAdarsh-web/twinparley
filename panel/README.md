@@ -66,12 +66,12 @@ have, it says work stops, and when the first is back.
 **Setup:** open `panel/web/setup.html` by double-click, or ask for the twinparley setup page to see
 live checks. It has prompts to paste into Claude Code and Codex. After installing in Codex, approve the
 four plugin scripts with `/hooks`; only you can do that. Installing and removing from GitHub was tested
-in both apps on one Windows computer on 2026-12-23. The repository is private, so other people need access.
+in both apps on one Windows computer on 2026-12-23. All steps are also in [INSTALL.md](../INSTALL.md).
 
 Both use the project's `.duo/` folder. Mode and lead are used when
 the agents work as a team. Needs Node.
 
-The Claude and Codex logos belong to Anthropic and OpenAI. This project is not made by either.
+The Claude and Codex logos belong to Anthropic and OpenAI; the drawings come from the projects named in [NOTICE.md](NOTICE.md). This project is not made by either.
 
 **Claude Code version:** hiding or shrinking other plugins' rows needs a version newer than 2.1.322; it is in
 2.1.354. On 2.1.322 that one choice does nothing.

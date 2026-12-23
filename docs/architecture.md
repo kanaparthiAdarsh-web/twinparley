@@ -137,9 +137,6 @@ One GitHub repo serves both apps: Claude Code reads `.claude-plugin/marketplace.
 dashboard with live checks: Node, Git, both sign-ins, both installs, and whether you approved the
 Codex scripts. The checks only read; they change nothing.
 
-**Private or public:** while the repo is private, the commands work only on computers signed in to a
-GitHub account you gave access. It stays private until you say otherwise.
-
 ## Two-way control
 
 - **From Claude Code:** Claude asks the hub, and the hub gives work to Codex.
