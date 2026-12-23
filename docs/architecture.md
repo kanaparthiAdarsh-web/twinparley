@@ -181,6 +181,36 @@ Claude Haiku on 2026-12-23:
 | Binary, compressed | 233 |
 | Binary, 0s and 1s | 721 |
 
+## Usage limits
+
+The dashboard shows the 5-hour and weekly limits of both apps: percent used and when each
+resets. Both were read successfully on 2026-12-23.
+
+| App | Where the numbers come from | Cost |
+|---|---|---|
+| Codex | `account/rateLimits/read` from Codex's own `app-server` | No model call |
+| Claude | The limit event that comes with every Claude reply | None extra, but only as fresh as the last reply |
+
+- Each number shows its age. If a number is missing, it says "Unknown", never 0.
+- Before a job starts, the hub warns if either app is above 80% of a limit.
+- Above 95%, no new worker opens on that app. You choose: wait, or use the other one.
+- These percentages cover everything you do in that app, not only twinparley.
+
+## Main agent switch
+
+Three buttons: **Claude**, **Codex**, **Both**. The choice is saved per project.
+
+| Choice | Who does the work | The other agent |
+|---|---|---|
+| Codex | Codex writes and runs everything | Claude reviews |
+| Claude | Claude plans and writes files | Codex runs commands and tests, and reviews |
+| Both (default) | The better one for each part leads | Checks that part |
+
+Codex still runs the commands when Claude is the main agent, because Claude's command
+sandbox does not work directly on Windows. A switch applies to the next part. Work already
+running finishes first, so nothing is lost. The hub suggests a switch when one app is near
+its limit, but never switches by itself.
+
 ## Graphs
 
 | Graph | What it shows |

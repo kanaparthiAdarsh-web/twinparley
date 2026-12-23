@@ -271,3 +271,15 @@ GitHub: a new **private** repo named `twinparley`.
 
 A second, older Codex copy on this PC cannot read your settings, so the hub picks a copy
 that reports it is signed in, instead of using a fixed location.
+
+## Proof results so far
+
+| Task `pool`, one run each | Tests passed | New tokens | Cached tokens | Time |
+|---|---|---|---|---|
+| Codex alone, checking itself | 17/17 | 29,411 | 271,321 | 270 s |
+| Codex plus Claude review | 17/17 | 32,757 | 255,952 | 202 s |
+| Debate, then review | 17/17 | 72,632 | 349,964 | 248 s |
+
+All three passed, so this task cannot show which way is better. The two agents agreed at
+once, so the debate added cost without changing the plan. One run is too few to conclude.
+An earlier attempt was invalid because of a setup fault and is not counted.
