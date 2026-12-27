@@ -3,6 +3,8 @@
 Shows Claude and Codex side by side: whether each is connected, how much of its 5-hour and
 weekly limit is used, the mode and the main agent. Reading the limits makes no model call.
 
+To install in Claude Code in one step, run `/plugin install twinparley --marketplace kanaparthiAdarsh-web/twinparley`.
+
 - **Claude Code:** a small panel above the message box. It also shows the figures of Ponytail
   and Token Optimizer if they are installed. In `Customize`, each other plugin can be `figures`,
   `full` or `hidden`. A hidden Ponytail or Token Optimizer comes back by itself when it has an alert. `/twinparley` hides or shows it.

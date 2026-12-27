@@ -71,6 +71,11 @@ Use both agents to build: a small to-do page with tests
 
 A team uses more tokens than one agent, so keep it for work that is worth a second look.
 
+## What you see while both agents build
+
+Claude's phases appear as sessions beside your chat in the Claude desktop app. Codex's phases appear as chats in the Codex app.
+Both are archived, not deleted, when the job ends.
+
 ## If something fails
 
 | Problem | Try |
