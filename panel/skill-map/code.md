@@ -1,7 +1,7 @@
 # Code
 
 ## Find a bug
-When: bug | find cause | fix error | error message | crash | debug
+When: bug | find cause | fix error | error message | fix crash | debug
 Use: obra/superpowers/systematic-debugging
 
 ## Write or change code

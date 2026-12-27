@@ -21,7 +21,7 @@ Help people do what they already want. If it would stop working once they unders
 | feel losses strongly | show what is safe, what can be undone, what it costs in total |
 | follow others when unsure | show only real reviews and numbers |
 | act more when they plan "when X happens, I will do Y" | let them pick a time and place; make the first step tiny |
-| eat more from larger portions, and act more on what is near and easy | put the good choice close and easy; never hide the other |
+| act more on what is near and easy | put the good choice close and easy; never hide the other |
 
 **Find the reason:** ask about the last time they did it, not what they would do. Look for the job, the worry, the habit it replaces, and the moment it starts.
 

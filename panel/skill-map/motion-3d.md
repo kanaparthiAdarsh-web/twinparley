@@ -11,7 +11,7 @@ Not: oso95/scroll-world unless the person accepts paid video generation.
 
 ## Click and small motions
 When: click animation | button animation | hover animation | micro interaction | press animation | page transition
-Use: emilkowalski/skills/emil-design-eng, jakubkrehel/skills/better-motion
+Use: jakubkrehel/skills/better-motion, emilkowalski/skills/emil-design-eng
 Not: both at once for a single button. The first is enough.
 
 ## 3D on a website

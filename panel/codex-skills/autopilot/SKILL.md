@@ -28,7 +28,7 @@ For each big choice compare 2 or 3 ways: best reason for, best reason against, t
 
 ## 5. Choose skills
 - Split the work by kind: design, motion, backend, data, security, tests.
-- Before you start a kind of work that needs special knowledge, call `find_skill` once with 2 to 4 plain words. A result marked "map" is the settled choice: open the first one only.
+- Before you start a kind of work that needs special knowledge, call `find_skill` once with 2 to 4 plain words. Open one: the result that names your own tool, otherwise the first one marked "map".
 - One lead skill per kind, at most 5 in a job, opened when that part starts. Do not open two that do the same thing.
 - No good match: work without one. Search wider only if the job truly needs it.
 - Two skills disagree: the more specific one wins on its own subject. Write the choice down; do not reopen it.

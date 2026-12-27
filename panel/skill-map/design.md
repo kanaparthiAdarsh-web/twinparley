@@ -6,7 +6,7 @@ Use: twinparley/premium-ui
 Not: opening a second general design skill as well. One leads; add only a narrow one such as color or motion.
 
 ## Color
-When: color palette | color combination | color scheme | dark mode | contrast
+When: color palette | color combination | color scheme | dark mode | color contrast
 Use: jakubkrehel/skills/better-colors
 Not: whole screens. Use Screens and pages.
 
@@ -20,7 +20,7 @@ When: typography | font pairing | text spacing
 Use: jakubkrehel/skills/better-typography
 
 ## Spacing and layout
-When: layout spacing | alignment | responsive layout
+When: layout spacing | align layout | responsive layout
 Use: jakubkrehel/skills/better-layout
 
 ## Clean up a generic look

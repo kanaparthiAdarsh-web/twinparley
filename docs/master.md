@@ -15,7 +15,7 @@ ground, draw one plan, call the right trade for each job, inspect every floor.
         |
         |        A  MAP     62 settled jobs ............ first
         |        B  LIST    1,223 pinned skills ........ if the map has no job for it
-        |        C  WIDER   the public directory ....... if A and B have nothing, and only with your yes
+        |        C  WIDER   the public directory ....... if A and B have nothing; opened only with your yes
         |
  4 BUILD      smallest working path first, open a skill only when its part starts
         |
@@ -51,7 +51,7 @@ Each has its own file: when a skill applies, which one, and what **not** to use 
 ## How this saves tokens
 
 - **The agents never read the map.** A script does. The files hold about 12,000 characters; an agent sees only its own job.
-- **Short answers.** For a settled job `find_skill` now answers in about 400 characters instead of 760 (average of the 62 jobs).
+- **Short answers.** For a settled job `find_skill` now answers in about 440 characters instead of 760 (average of the 62 jobs).
 - **One skill per kind of work,** opened when that part starts, at most 5 in a job. Nothing is compared twice.
 - **One agent by default.** Two agents used more tokens in every measured job, so the second joins only when you ask or when tests
   still fail after three tries.
@@ -61,7 +61,13 @@ Each has its own file: when a skill applies, which one, and what **not** to use 
 
 GitHub's search counted about 9.3 million files named SKILL.md on 27 December 2026. Many are copies, and nobody has checked them.
 The map and the list answer first. The wider search looks through the public skills.sh directory, which holds a part of them.
-It hides skills with under 500 installs, checks the text for common tricks, and opens one only after your yes.
+The agent may run that search by itself, and it sends only the 2 to 4 search words to skills.sh. It hides skills with under 500
+installs, checks the text for common tricks, and opens one only after your yes.
+
+## Limits
+
+- The map settles the usual choice. If your words name a tool it does not cover, such as Prisma, that tool's skill is shown too.
+- Team workers get no skill of 15,000 characters or more, so some map skills (logo, scroll effects, Tauri) reach only a normal chat.
 
 ## What it will not do
 
@@ -73,8 +79,10 @@ It hides skills with under 500 installs, checks the text for common tricks, and 
 ## What was tested (27 December 2026)
 
 - Every phrase in the map finds its own job, and every skill in it exists: automatic test.
-- Two new Claude chats (Sonnet 5.6). "An app like Rapido": it studied Rapido, suggested three improvements, asked once and stopped.
-  "Lock down Redis and add a scroll animation": it opened exactly the two right skills.
-- Not tested: the same in a new Codex chat, and a whole project from start to finish.
+- Claude chats (Sonnet 5.6), one run each. "An app like Rapido": it studied Rapido, suggested three improvements, asked once and
+  stopped. With many other plugins installed and no hint: a Redis job opened only `redis-security`, a landing page opened
+  only `premium-ui`, and a simple question opened nothing.
+- Three skills from the wider search were opened from GitHub.
+- Not tested: the same in a new Codex chat, a whole project from start to finish, and a scroll world built with these rules.
 
 More detail on the parts: [architecture](architecture.md).

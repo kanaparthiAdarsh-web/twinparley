@@ -6,7 +6,7 @@ Use: mattpocock/skills/tdd
 
 ## Browser tests
 When: playwright | end to end test | e2e | test website
-Use: currents-dev/playwright-best-practices-skill/playwright-best-practices, anthropics/skills/webapp-testing
+Use: anthropics/skills/webapp-testing, currents-dev/playwright-best-practices-skill/playwright-best-practices
 
 ## API tests
 When: api test | api testing | test endpoint
