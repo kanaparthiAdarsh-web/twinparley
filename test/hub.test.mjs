@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { isLimit } from '../panel/scripts/agents.mjs'
 import { talkItOver } from '../panel/scripts/debate.mjs'
-import { current, MODELS, newJob, report, squeeze, work } from '../panel/scripts/hub.mjs'
+import { again, current, MODELS, newJob, report, squeeze, work } from '../panel/scripts/hub.mjs'
 
 const NONE = { fiveHour: null, week: null }, FULL = { fiveHour: { used: 100, resetsAt: Date.now() + 3600000 }, week: null }
 const git = (cwd, ...a) => { const r = spawnSync('git', a, { cwd, encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout }
@@ -309,4 +309,23 @@ test('hub: a split plan builds nothing, tells what to give out, and is checked b
   assert.deepEqual(both.calls.map(c => [c.agent, c.write]), [['codex', false], ['claude', false]])
   assert.match(both.calls[0].prompt, /made by a session/); assert.doesNotMatch(both.calls[0].prompt, /from before/)
   assert.throws(() => newJob(dir, { goal: 'g', split: true }), /plan: true/)
+})
+
+test('hub: a limit during a fix never ends as done; after continue both bosses look again', async () => {
+  const dir = folder({ mode: 'full' })
+  let out = true
+  const use = pretend({ act: i => { const m = /^make (\S+)/m.exec(i.prompt)?.[1]; if (!m && out) throw new Error('usage limit reached'); put(i, m ?? 'more.txt', 'x') },
+    find: () => existsSync(join(dir, 'more.txt')) ? [] : [{ problem: 'more is missing', example: 'e' }] })
+  const cut = await go(dir, { parts: [part('b'), part('c')] }, use)
+  assert.equal(cut.state, 'paused', report(cut))
+  out = false
+  const before = use.calls.length, done = await work(dir, again(dir), use)
+  assert.equal(done.state, 'done', report(done))
+  assert.deepEqual(use.calls.slice(before).filter(c => c.kind === 'review').map(c => c.agent), ['codex', 'claude', 'codex', 'claude'])
+})
+
+test('hub: a plan with one phase is checked by both bosses too', async () => {
+  const use = planning(() => ({ plan: 'p', phases: [phase('a', 'small')] }), () => ({ understood: '', agree: true, objection: '' }))
+  await go(folder({ mode: 'full' }), { plan: true }, use)
+  assert.deepEqual(use.calls.filter(c => c.kind === 'review').map(c => c.agent), ['codex', 'claude'])
 })

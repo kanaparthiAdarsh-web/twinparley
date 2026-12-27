@@ -101,16 +101,22 @@ export function start(project, ask, driver) {
   return job
 }
 
-// Runs the unfinished parts of a job that was stopped or ran out of limits.
-export function goOn(project) {
+// The job as it starts again.
+export function again(project) {
   const job = current(project)
   if (!job || job.state === 'working') throw new Error(job ? 'It is still running.' : 'There is no team job here.')
   if (settings(project).mode === 'off') throw new Error('twinparley is off in this project.')
   for (const p of job.parts) if (p.state !== 'done') Object.assign(p, { state: 'waiting', now: null, note: '' })
-  // With points left open, the bosses look again from the start.
-  if (job.open) job.parts = job.parts.filter(p => !/^(final|fix)-check/.test(p.name))
+  // With points left open or a fix cut off, the bosses look again from the start.
+  if (job.open || job.parts.some(p => p.name.startsWith('fix-check') && p.state !== 'done')) job.parts = job.parts.filter(p => !/^(final|fix)-check/.test(p.name))
   delete job.open
   Object.assign(job, { state: 'working', note: '', at: Date.now() })
+  return job
+}
+
+// Runs the unfinished parts of a job that was stopped or ran out of limits.
+export function goOn(project) {
+  const job = again(project)
   launch(project, job)
   return job
 }
@@ -498,7 +504,7 @@ export async function work(project, job, use = real) {
         else job.parts = toParts(phases)
         note()
       }
-      solo = job.parts.filter(p => !OWN.includes(p.name)).length === 1
+      solo = !job.plan && job.parts.filter(p => !OWN.includes(p.name)).length === 1 // a planned job always gets both bosses
       if (job.mode === 'ultra' && !job.talk) job.talk = await discuss(`We will do this job together: ${job.goal}\nParts:\n${job.parts.map(p => `- ${p.name}: ${p.task}`).join('\n')}\nWhat is the best way to do it, and what is easy to get wrong?`)
       const alone = job.alone && job.alone.state !== 'done' && job.parts.every(p => p.state === 'waiting') ? doAlone(copies.open(`${job.id}-alone`)) : null
       const going = new Map()

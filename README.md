@@ -62,7 +62,7 @@ Type one of these in Claude Code or in Codex:
 3. **Cheaper models do it.** Easy phases get a small model, hard ones a stronger one. The boss picks up to 5 skills from GitHub for each
    phase, only ones that fit.
 4. **Both bosses check.** The tests run, then Codex checks everything, then Claude. Open points are fixed and checked again, at most twice.
-   The job counts as finished only when both agree.
+   The job counts as finished only when both agree. If one is out of limit, the other checks alone and the report says so.
 5. **Hand over.** The work arrives as unstaged changes. Nothing is committed or published without you.
 
 **You can watch it.** In the Claude desktop app, Claude opens its phases as sessions beside your chat. Codex's phases show as chats in the
