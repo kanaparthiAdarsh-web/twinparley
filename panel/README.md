@@ -16,11 +16,16 @@ writes it, so no agent can forget and it uses no tokens. Both agents are told to
 If both work at the same moment, a change can be credited to the wrong agent.
 
 **Skills on demand:** 1,200 skills in 12 domains, behind two small tools, `find_skill` and
-`open_skill`. The skill texts are not in this repository, since many licences do not allow
-that. One is downloaded from its author's GitHub page when needed, checked against the exact
+`open_skill`. Apart from the Karpathy guidelines below, the skill texts are not in this
+repository, since many licences do not allow that. One is downloaded from its author's GitHub page when needed, checked against the exact
 version that was indexed, and kept in `~/.twinparley/skills`. 26 with risky wording are held
 back until you approve them. The check finds common tricks; it does not prove a skill is safe.
 `catalogue/build-index.mjs` rebuilds the index.
+
+**Karpathy guidelines:** `codex-skills/karpathy-guidelines` is an exact copy, used by both apps. The
+app opens it when it writes, reviews or changes code. Team workers run without plugins, so their
+instructions carry the same ideas in short. If you already have the original plugin, you will see
+the skill twice; remove one.
 
 **Skills of other plugins:** a skill installed in Claude Code or Codex can be found and used from
 both. A plugin's own tools, hooks and panels still work only in the app it was made for.
@@ -31,10 +36,11 @@ tries, or when a team worker runs out of limit. If the app you type in runs out 
 other one: `.duo/combined.md` tells it what was done.
 
 **Team work:** ask either app to "use both agents" or to "debate" something. Claude and Codex get
-separate parts, and the finished work arrives as unstaged changes. For a big job they first debate
-a plan until both agree, split it into phases and pick a small, normal or top model for each. At the
-end one agent checks everything, a short report goes in `.duo/combined.md`, and all worker sessions
-close. It needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
+separate parts, and the finished work arrives as unstaged changes. For a job to build they first debate
+a plan until both agree, split it into phases, and pick a model and up to 5 skills for each. At the end
+Codex and Claude both check until both agree, a short report goes in `.duo/combined.md`, and all worker
+sessions close. In the Claude desktop app its phases are sessions you can watch; Codex's phases are
+chats in the Codex app, archived at the end. It needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
 
 **Token graphs:** Open **Tokens** on the dashboard or press **Graphs** in the
 Claude Code panel. The graph shows new tokens per day for Claude and Codex

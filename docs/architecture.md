@@ -80,7 +80,7 @@ agent. Its use is a second look, and carrying on when one app is out of limit.
 |---|---|
 | off | No team, and chats are not shown in Codex |
 | light | One small model works; the tests check it |
-| full | One agent also checks everything once at the end |
+| full | Codex and Claude also check everything at the end, until both agree |
 | ultra | Both debate the plan first, every part is checked too, and work starts on the normal model |
 
 **A big job, step by step** (`plan: true`):
@@ -88,13 +88,19 @@ agent. Its use is a second look, and carrying on when one app is out of limit.
 1. **Debate.** One agent plans. The other explains the plan back in its own words, then agrees or objects.
    They go on until both agree. If they do not after 5 rounds, no work starts and you decide.
 2. **Phases.** The agreed plan holds the phases. Those that do not need each other run at the same time.
-3. **Model.** Each phase names its size: small, normal or top. Hard work gets the top model and easy work
-   the small one. Small models are also told to think less.
-4. **Final check.** One agent looks at everything together. What is wrong or missing becomes a new phase.
-   It is tested, but not checked a second time.
-5. **Report and close.** A short report goes in `.duo/combined.md` under "Reports": what was agreed, who did
+3. **Model.** The two planners use the top model. Each phase names its size: small, normal or top. Hard work
+   gets the top model and easy work the small one. Small models are also told to think less.
+4. **Skills.** The plan names 2 to 5 searches per phase. The index suggests skills, and the planner picks the ones
+   that fit, up to 5. A worker gets at most 30,000 characters of them. Held skills are never picked.
+5. **Final check.** Codex looks at everything, then Claude. What is wrong or missing becomes a new phase, and both
+   look again, at most twice. With points still open, the job is not finished and you decide.
+6. **Report and close.** A short report goes in `.duo/combined.md` under "Reports": what was agreed, who did
    what, what is left, and the tokens. The newest ten stay there. Then every worker session is closed, and
-   Claude's worker chat files are deleted.
+   Claude's worker chat files are deleted. Codex's workers are chats in the Codex app, archived at the end.
+
+**Sessions you can see:** with `split: true`, the hub stops after the plan and gives the phases back. In the Claude
+desktop app, Claude then opens a session for each of its phases and gives the rest to Codex. `check: true` lets both
+check all changes since the plan. Chats that nobody typed in are not copied to Codex.
 
 **What keeps tokens low**, and where the idea comes from:
 
@@ -103,7 +109,7 @@ agent. Its use is a second look, and carrying on when one app is out of limit.
 | Agents write to each other without filler, but keep every fact, number and "not" | Caveman |
 | The smallest change that fully does the part, reusing what exists | Ponytail |
 | Test output without passing or repeated lines; no file read twice; model by size; measured results | Token Optimizer |
-| One check at the end in place of a second session for every part | measured here: a new session costs about 1,000 to 7,000 new tokens before it does anything |
+| Checks at the end, not a second session for every part | measured here: a new session costs about 1,000 to 7,000 new tokens before it does anything |
 
 - **Lead:** Claude or Codex does the writing; with Both, the one with fewer parts, then the one with more limit left.
 - **One part only:** the other agent checks that part; there is no separate final check.
@@ -159,7 +165,7 @@ Rules that keep this safe:
 
 1. You type a goal. The hub asks up to 5 questions if something important is unclear.
 2. The router splits it, picks leaders, and starts each part on the smallest suitable model.
-3. The skill finder gives each part at most one skill.
+3. The skill finder suggests skills, and the planner picks up to 5 for each part.
 4. Small agents list doubts; a normal model answers; risky parts are debated.
 5. The leader works, the partner checks, and the test is run.
 6. Two failures move the part up to the top model.
@@ -235,7 +241,7 @@ Rules:
 3. **Each worker has its own copy** of the project, so workers cannot overwrite each other.
    The hub joins finished copies one at a time and runs the tests after each. If two changed
    the same lines, the main session decides.
-4. **One skill each.** The skill's text is never loaded into the main session.
+4. **Up to 5 skills each,** at most 30,000 characters together. Their text is never loaded into the main session.
 5. **Small parts stay in the main session.** Opening a worker has a cost: about 21,000 input
    tokens for a new Codex session and 5,300 for Claude's light model, measured here. So
    workers mainly save **time**. They save tokens only when they keep a lot of reading out

@@ -20,9 +20,9 @@ function find() {
 }
 
 // Talks to Codex's own local server. No model call is made.
-export async function appServer(exe, env = {}) {
-  const child = spawn(exe, ['app-server'], { windowsHide: true, env: { ...process.env, ...env } })
-  const waiting = new Map(), told = []
+export async function appServer(exe, env = {}, args = []) {
+  const child = spawn(exe, ['app-server', ...args], { windowsHide: true, env: { ...process.env, ...env } })
+  const waiting = new Map(), told = [], always = []
   let id = 0, buffer = '', gone
   const fail = e => { gone = e; for (const w of [...waiting.values(), ...told]) w.no(e) }
   child.on('error', fail).on('close', () => fail(new Error('Codex closed')))
@@ -34,7 +34,7 @@ export async function appServer(exe, env = {}) {
     for (const l of lines) {
       let m
       try { m = JSON.parse(l) } catch { continue }
-      if (m.method) { for (const t of told) if (t.method === m.method) t.ok(m.params) } else if (waiting.has(m.id)) {
+      if (m.method) { for (const f of always) f(m.method, m.params); for (const t of told) if (t.method === m.method) t.ok(m.params) } else if (waiting.has(m.id)) {
         const w = waiting.get(m.id)
         waiting.delete(m.id)
         if (m.error) w.no(new Error(m.error.message)); else w.ok(m.result)
@@ -51,10 +51,10 @@ export async function appServer(exe, env = {}) {
   const heard = (method, ms) => timed(w => told.push({ method, ...w }), ms)
   const close = () => { child.kill() }
   try {
-    await call('initialize', { clientInfo: { name: 'twinparley', version: '0.8.1' }, capabilities: { experimentalApi: true } })
+    await call('initialize', { clientInfo: { name: 'twinparley', version: '0.9.0' }, capabilities: { experimentalApi: true } })
   } catch (e) { close(); throw e }
   write({ method: 'initialized' })
-  return { call, heard, close }
+  return { call, heard, close, child, listen: f => always.push(f) }
 }
 
 async function limits(exe) {

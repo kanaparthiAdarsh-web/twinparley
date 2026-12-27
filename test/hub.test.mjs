@@ -127,7 +127,7 @@ test('hub: both out of limit pauses the job, and finished parts stay done', asyn
   const one = await go(dir, { parts: [part('b')] }, pretend({ limits: { claude: FULL, codex: NONE }, act: i => put(i, 'b.txt', '') }))
   assert.equal(one.parts[0].agent, 'codex')
   const dir2 = folder({ mode: 'light' })
-  const mid = await go(dir2, { parts: [part('b'), part('c', { after: ['b'] })] }, pretend({ act: i => { if (i.prompt.includes('only this part, in the current folder:\nmake c')) throw new Error('usage limit reached'); put(i, 'b.txt', '1') } }))
+  const mid = await go(dir2, { parts: [part('b'), part('c', { after: ['b'] })] }, pretend({ act: i => { if (i.prompt.includes('\nmake c')) throw new Error('usage limit reached'); put(i, 'b.txt', '1') } }))
   assert.deepEqual([mid.state, ...mid.parts.map(p => p.state)], ['paused', 'done', 'waiting'])
 })
 
@@ -219,22 +219,24 @@ test('hub: the agents argue until they agree, then phases get fitting models, on
   assert.deepEqual([job.talk.agreed, job.talk.rounds, job.talk.answer], [true, 1, 'second'])
   const work = use.calls.filter(c => c.kind === 'work'), checks = use.calls.filter(c => c.kind === 'review')
   assert.deepEqual(work.map(c => c.model), [MODELS.claude[0], MODELS.claude[2]])
-  assert.deepEqual(checks.map(c => [c.agent, c.write, c.model]), [['codex', false, MODELS.codex[2]]], 'one check of everything, by the one who did less')
+  assert.deepEqual(checks.map(c => [c.agent, c.write, c.model]), [['codex', false, MODELS.codex[2]], ['claude', false, MODELS.claude[2]]], 'both bosses check everything, Codex first')
+  assert.match(report(job), /Codex and Claude both agree it is finished/)
   assert.match(checks[0].prompt, /a\.txt[\s\S]*b\.txt/)
-  assert.equal(closed, 5) // two planners, two workers, one checker
+  assert.equal(closed, 6) // two planners, two workers, two checkers
   const shared = readFileSync(join(dir, '.duo/combined.md'), 'utf8')
   assert.match(shared, /## Reports\n\n- .*Team job done: a goal\. Agreed: second.*Left: nothing\..*\n\n## Changes/)
 })
 
 test('hub: what the final check finds is given out as new work', async () => {
   const dir = folder({ mode: 'full' })
-  const use = pretend({ act: i => put(i, /^make (\S+)/m.exec(i.prompt)?.[1] ?? 'missing.txt', 'x'), find: () => [{ problem: 'no missing.txt', example: 'open it' }] })
+  const use = pretend({ act: i => put(i, /^make (\S+)/m.exec(i.prompt)?.[1] ?? 'missing.txt', 'x'), find: i => existsSync(join(dir, 'missing.txt')) ? [] : [{ problem: 'no missing.txt', example: 'open it' }] })
   const job = await go(dir, { parts: [part('b'), part('c')] }, use)
   assert.deepEqual(job.parts.map(p => [p.name, p.state]), [['b', 'done'], ['c', 'done'], ['final-check', 'done'], ['fix-check', 'done']])
   assert.ok(existsSync(join(dir, 'missing.txt')))
   assert.equal(job.state, 'done')
   const wrongPoint = await go(folder({ mode: 'full' }), { parts: [part('b'), part('c')] }, pretend({ act: i => { const m = /^make (\S+)/m.exec(i.prompt); if (m) put(i, m[1], 'x') }, find: () => [{ problem: 'p', example: 'e' }] }))
-  assert.deepEqual([wrongPoint.state, wrongPoint.parts.at(-1).note], ['done', 'no change was needed'])
+  assert.deepEqual([wrongPoint.state, wrongPoint.parts.at(-1).name, wrongPoint.parts.at(-1).note], ['needs you', 'fix-check-2', 'no change was needed'])
+  assert.match(report(wrongPoint), /do not both agree yet[\s\S]*- p Example: e/)
 })
 
 test('hub: no agreement means no work; bad phases are sent back; one agent left plans alone', async () => {
@@ -269,4 +271,42 @@ test('hub: a stuck agent hands one part to the other, on its normal model and wi
   const one = pretend({ act: i => put(i, 'c.txt', `${i.turn}`), limits: { claude: FULL, codex: NONE }, test: cwd => ({ ok: readFileSync(join(cwd, 'c.txt'), 'utf8') === '3', tail: 'boom' }) })
   const last = await go(folder({ mode: 'light' }), { parts: [part('c')], test: 't' }, one)
   assert.deepEqual([last.state, ...one.calls.map(c => c.model)], ['done', ...MODELS.codex])
+})
+
+test('hub: one boss who still objects is enough to go on fixing; one boss alone is said plainly', async () => {
+  const dir = folder({ mode: 'full' })
+  const claudeOnly = pretend({ act: i => put(i, /^make (\S+)/m.exec(i.prompt)?.[1] ?? 'more.txt', 'x'), find: i => i.agent === 'claude' && i.turn === 1 ? [{ problem: 'more is missing', example: 'e' }] : [] })
+  const job = await go(dir, { parts: [part('b'), part('c')] }, claudeOnly)
+  assert.equal(job.state, 'done', report(job))
+  assert.deepEqual(claudeOnly.calls.filter(c => c.kind === 'review').map(c => [c.agent, c.turn]), [['codex', 1], ['claude', 1], ['codex', 2], ['claude', 2]])
+  const alone = await go(folder({ mode: 'full' }), { parts: [part('b'), part('c')] }, pretend({ act: i => put(i, /^make (\S+)/m.exec(i.prompt)[1], 'x'), limits: { claude: NONE, codex: FULL } }))
+  assert.match(report(alone), /only Claude checked, and found no problem[\s\S]*Codex cannot work now/)
+})
+
+test('hub: the boss picks fitting skills for each phase, and its worker gets their text', async () => {
+  const use = planning(() => ({ plan: 'p', phases: [{ ...phase('a', 'small'), work: ['forms', 'css'] }, phase('b', 'small')] }), i => /Pick 2 to 5/.test(i.prompt) ? { picks: [{ phase: 'a', skills: ['x/css', 'x/forms', 'made/up', 'x/css'] }] } : { understood: '', agree: true, objection: '' },
+    { skill: id => id === 'x/forms' ? 'This skill is held back' : `TEXT OF ${id}` })
+  use.find = w => [{ id: `x/${w}`, about: w }]
+  const job = await go(folder({ mode: 'full' }), { plan: true }, use)
+  assert.equal(job.state, 'done', report(job))
+  assert.deepEqual(job.parts.slice(0, 2).map(p => p.skills), [['x/css', 'x/forms'], []])
+  const [a, b] = ['a', 'b'].map(n => use.calls.find(c => c.kind === 'work' && c.prompt.includes(`make ${n}`)).prompt)
+  assert.match(a, /TEXT OF x\/css/); assert.doesNotMatch(b, /TEXT OF/)
+  assert.match(job.parts[0].note, /x\/forms \(needs the user/)
+})
+
+test('hub: a split plan builds nothing, tells what to give out, and is checked by both afterwards', async () => {
+  const dir = folder({ mode: 'full' })
+  writeFileSync(join(dir, 'mine.txt'), 'from before\n')
+  const use = planning(() => ({ plan: 'p', phases: [phase('a', 'small'), phase('b', 'top', ['a'])] }), () => ({ understood: '', agree: true, objection: '' }))
+  const split = await go(dir, { plan: true, split: true }, use)
+  assert.deepEqual([split.state, split.parts.length, use.calls.some(c => c.kind === 'work')], ['done', 0, false])
+  assert.match(report(split), new RegExp(`- a \\(small, can start now; model ${MODELS.claude[0]}\\)[\\s\\S]*- b \\(top, after a; model ${MODELS.claude[2]}\\)`))
+  assert.equal((await go(dir, { check: true }, pretend())).state, 'needs you') // nothing was made yet
+  writeFileSync(join(dir, 'a.new'), 'made by a session\n')
+  const both = pretend(), checked = await go(dir, { check: true }, both)
+  assert.equal(checked.state, 'done', report(checked))
+  assert.deepEqual(both.calls.map(c => [c.agent, c.write]), [['codex', false], ['claude', false]])
+  assert.match(both.calls[0].prompt, /made by a session/); assert.doesNotMatch(both.calls[0].prompt, /from before/)
+  assert.throws(() => newJob(dir, { goal: 'g', split: true }), /plan: true/)
 })

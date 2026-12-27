@@ -14,8 +14,10 @@ and say what fails and what you tried.
 **Team work, when asked:** for a big job, call `team_start` with the whole `goal` and `plan: true`. Both agents
 debate until they agree, split it into phases, pick a model for each, do the work, check it once at
 the end, write a report in `.duo/combined.md` and close their sessions. If the parts are already
-clear, give `parts` instead. Workers cannot see this chat, so write all they need. Then call
-`team_status` until it no longer says working. For a question, give only the `goal`: they debate it.
+clear, give `parts` instead. If the user wants something made or changed, both agents must build, so never
+give only a `goal`. Workers cannot see this chat, so write all they need. Then call
+`team_status` until it no longer says working. Only if the user wants just an answer, give the `goal`
+alone: they debate it and build nothing.
 Do small jobs yourself: every worker opens a new session, which costs tokens.
 
 **After it:** tell the user what works, what was not checked, and what needs them. If the agents

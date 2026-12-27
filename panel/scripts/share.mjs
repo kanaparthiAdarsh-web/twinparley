@@ -20,12 +20,14 @@ const textOf = c => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b =
 // The person's messages and the last answer of each finished turn, oldest first.
 export function talk(jsonl) {
   const out = []
-  let title, all = 0 // all: characters of every message, as a full copy would hold
+  let title, all = 0, typed = false, marked = false // all: characters of every message, as a full copy would hold
   for (const l of jsonl.split('\n')) {
     let m
     try { m = JSON.parse(l) } catch { continue }
     if (m.type === 'ai-title' || m.type === 'custom-title') title = m.customTitle ?? m.aiTitle ?? title
     if (m.isSidechain || m.isMeta || m.isCompactSummary || !m.uuid) continue
+    // Newer apps say who began a turn. A chat nobody typed in was opened by an agent or a schedule.
+    if (m.turnOrigin) { marked = true; typed ||= m.turnOrigin === 'human' }
     if (m.type === 'user' || m.type === 'assistant') all += textOf(m.message?.content).length
     const later = m.type === 'attachment' && m.attachment?.type === 'queued_command' && !m.attachment.isMeta && m.attachment.commandMode !== 'task-notification'
     if (m.type === 'user' || later) {
@@ -38,7 +40,7 @@ export function talk(jsonl) {
     }
   }
   while (out.at(-1)?.role === 'user') out.pop() // still being answered
-  return { title, all, messages: out }
+  return { title, all, messages: out, helper: marked && !typed }
 }
 
 // What to add now. A long old chat starts with its first message and its newest part.
@@ -59,7 +61,8 @@ export async function share(sessionId, cwd, { home = homedir(), exe = findCodex(
   const projects = join(home, '.claude', 'projects')
   const source = readdirSync(projects).map(d => join(projects, d, `${sessionId}.jsonl`)).find(existsSync)
   if (!source) return 'no chat yet'
-  const { title, all, messages } = talk(readFileSync(source, 'utf8'))
+  const { title, all, messages, helper } = talk(readFileSync(source, 'utf8'))
+  if (helper) return 'a helper chat, not copied' // it would stay in Codex after the helper is closed
   // Codex takes chats only from a Claude folder in the home folder. A private one keeps the short
   // copy out of Claude Code's own list of chats.
   const ours = join(home, '.twinparley', 'home'), folder = join(ours, '.claude', 'projects', 'chats'), copy = join(folder, `${sessionId}.jsonl`)

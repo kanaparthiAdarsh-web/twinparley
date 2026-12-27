@@ -56,12 +56,17 @@ Type one of these in Claude Code or in Codex:
 
 ## How a team job runs
 
-1. **Debate.** One agent plans. The other explains the plan back in its own words, then agrees or objects. If they still disagree after 5
-   rounds, no work starts and you decide.
-2. **Split.** The plan becomes phases. Phases that don't need each other run at the same time, each in its own copy of your project.
-3. **Fit the model.** Easy phases get a small model, hard ones the top model.
-4. **Check.** The tests run, then one agent checks everything together.
-5. **Hand over.** The work arrives as unstaged changes, so nothing is committed without you.
+1. **The two bosses debate.** Claude and Codex plan with their best models. One plans; the other explains the plan back, then agrees or
+   objects. If they still disagree after 5 rounds, no work starts and you decide.
+2. **They divide the work.** Phases that don't need each other run at the same time, on both apps.
+3. **Cheaper models do it.** Easy phases get a small model, hard ones a stronger one. The boss picks up to 5 skills from GitHub for each
+   phase, only ones that fit.
+4. **Both bosses check.** The tests run, then Codex checks everything, then Claude. Open points are fixed and checked again, at most twice.
+   The job counts as finished only when both agree.
+5. **Hand over.** The work arrives as unstaged changes. Nothing is committed or published without you.
+
+**You can watch it.** In the Claude desktop app, Claude opens its phases as sessions beside your chat. Codex's phases show as chats in the
+Codex app. When the job is done, they are archived, not deleted.
 
 If one agent reaches its limit in the middle, the other carries on from the same files.
 
@@ -70,6 +75,7 @@ If one agent reaches its limit in the middle, the other carries on from the same
 - **Shared memory.** `.duo/combined.md` records which agent changed which files. A script writes it, so it costs no tokens to write.
 - **One dashboard.** Both 5-hour and weekly limits, team tokens per day, and the mode.
 - **1,200 skills on demand.** Two small tools find and open one skill when it is needed, instead of loading them all.
+- **Karpathy guidelines built in.** Four habits for coding: think first, keep it simple, change only what is needed, and check the result. Written by [others](https://github.com/multica-ai/andrej-karpathy-skills) from Andrej Karpathy's public remarks; he did not make or endorse this plugin.
 - **Your Claude chat in Codex.** A short copy, so you can carry on in the other app.
 
 <p align="center">
@@ -92,6 +98,8 @@ tests still fail after three tries.
 
 One run each, so these are examples, not averages. The team was quicker on the big job, but its code was written by a different model, so
 this does not prove that teams are faster. In that job, the second agent found three faults in the first one's work.
+Both were measured before version 0.9, which adds skills, a second check and stronger planners, so expect a team to use more now:
+a small bakery page with an order form took 161k new tokens and 3.5 minutes in one test run.
 [Spec and tests](results/big-job) &middot; [details](docs/architecture.md#the-hub-as-built)
 
 **Use a team for** a second look at work that matters, decisions worth arguing about, and carrying on when one app is out of limit.

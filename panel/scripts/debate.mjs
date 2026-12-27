@@ -27,7 +27,7 @@ export async function talkItOver(question, lead, other, onClash = () => {}) {
   return { agreed, rounds, answer, objection: agreed ? '' : view.objection, risks: [...mine.risks, ...theirs.risks].slice(0, 6) }
 }
 
-const PHASES = { type: 'array', items: obj({ name: str, task: str, after: { type: 'array', items: str }, size: { type: 'string', enum: ['small', 'normal', 'top'] } }) }
+const PHASES = { type: 'array', items: obj({ name: str, task: str, after: { type: 'array', items: str }, size: { type: 'string', enum: ['small', 'normal', 'top'] }, work: { type: 'array', items: str } }) }
 const PLAN = obj({ plan: str, phases: PHASES })
 const VIEW = obj({ understood: str, agree: bool, objection: str })
 const REPLAN = obj({ plan: str, phases: PHASES, dispute: str })
@@ -41,11 +41,12 @@ export async function planTogether(goal, lead, other, wrong, onClash = () => {})
 Job: ${goal}
 
 plan: how you will do it and why, at most 100 words.
-phases: the work, split. Each phase opens a new session that costs tokens, so use as few as possible; one is fine. Split only work that can be done separately.
+phases: the work, split. The person asked for both agents to build, so when the job has two or more separate pieces, make phases that run at the same time, each with its own files. Each phase opens a new session that costs tokens, so never more than the job needs; a job in one piece stays one phase.
 - name: short, small letters, digits and hyphens.
 - task: all the worker must know, as it sees nothing else: files, exact names shared with other phases, and how to tell it is done.
 - after: names of earlier phases it needs. Phases without this run at the same time, so they must not change the same lines.
-- size: small for clear work in one or two files; normal if it needs judgement; top only for hard design, security, data loss or tricky bugs.
+- work: 2 to 5 short English searches for guides that would help, one per kind of work, with the language or tool, like "react form accessibility".
+- size: you two are the bosses, workers are cheaper models. small for clear work in one or two files; normal if it needs judgement; top only for hard design, security, data loss or tricky bugs.
 ${TERSE}`, PLAN)).data
   let rounds = 0, view = { understood: '', agree: true, objection: '' }
   for (;;) {

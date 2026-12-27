@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { appServer } from './codex.mjs'
 
 // The default when no model is named. DUO_CODEX_MODEL tests another worker, such as gpt-6-luna.
 export const MODELS = { codex: process.env.DUO_CODEX_MODEL || 'gpt-6.2-sol', claude: 'claude-sonnet-5-6' }
@@ -106,6 +107,60 @@ export function codexSession(cwd, { write = true } = {}) {
       rmSync(dir, { recursive: true, force: true })
     }
   }
+}
+
+// The same worker as a chat the person can see in the Codex app, under their project. Closing it
+// moves the chat to Codex's archive. If Codex cannot open one, the hidden kind does the work.
+export function codexChat(cwd, title, project) {
+  let server, id, hidden, before = { input: 0, cached: 0, output: 0 }, onEvent = () => {}
+  const minutes = ms => new Promise((_, no) => setTimeout(() => no(new Error('time limit reached')), ms).unref())
+  async function begin(model) {
+    server = await appServer(findCodex(), {}, ['--disable', 'plugins', '--disable', 'apps', ...noTrustEntry(cwd), ...(process.platform === 'win32' ? ['-c', 'windows.sandbox="elevated"'] : [])])
+    running.add(server.child)
+    server.child.on('close', () => { running.delete(server?.child); onEvent('closed') })
+    server.listen((method, p) => onEvent(method, p))
+    // The person's own tool servers are not for workers.
+    const { config } = await server.call('config/read', { includeLayers: false, cwd })
+    const off = Object.fromEntries(Object.keys(config.mcp_servers ?? {}).map(n => [`mcp_servers.${n}.enabled`, false]))
+    const { thread } = await server.call('thread/start', { cwd: project, model, sandbox: 'workspace-write', approvalPolicy: 'never', config: off })
+    id = thread.id
+    await server.call('thread/name/set', { threadId: id, name: title })
+  }
+  async function ask(prompt, schema, timeoutMs, model = MODELS.codex, effort) {
+    if (!id && !hidden) try { await begin(model) } catch { ask.close(); id = undefined; hidden = codexSession(cwd) }
+    if (hidden) return hidden(prompt, schema, timeoutMs, model, effort)
+    let text = '', total
+    const finished = new Promise((ok, no) => {
+      onEvent = (method, p) => {
+        if (method === 'closed') return no(new Error('Codex closed'))
+        if (p?.threadId !== id) return
+        if (method === 'item/completed' && p.item.type === 'agentMessage') text = p.item.text
+        if (method === 'thread/tokenUsage/updated') total = p.tokenUsage.total
+        if (method === 'turn/completed') p.turn.status === 'completed' ? ok() : no(new Error(`Codex failed: ${p.turn.error?.message ?? p.turn.status}`))
+      }
+    })
+    finished.catch(() => {})
+    await server.call('turn/start', { threadId: id, cwd, runtimeWorkspaceRoots: [cwd], sandboxPolicy: { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false }, input: [{ type: 'text', text: prompt, text_elements: [] }], model, effort: effort ?? null, outputSchema: schema ?? null })
+    try { await Promise.race([finished, minutes(timeoutMs)]) } catch (e) { if (e.message === 'time limit reached') end(server.child); throw e }
+    if (!total) throw new Error('Codex did not report its tokens')
+    const now = { input: total.inputTokens, cached: total.cachedInputTokens, output: total.outputTokens }
+    const usage = minus(now, before)
+    before = now
+    return { data: schema ? JSON.parse(text) : text, usage, raw: text }
+  }
+  ask.close = async () => {
+    const s = server
+    server = undefined
+    onEvent = () => {}
+    if (!s) return
+    const done = async srv => { try { await srv.call('thread/archive', { threadId: id }) } finally { srv.close() } }
+    try {
+      if (!id) return s.close()
+      // After a stop its server is gone, so a new one tidies up.
+      await done(s).catch(async () => done(await appServer(findCodex())))
+    } catch {} // the chat then stays in the list; nothing is lost
+  }
+  return ask
 }
 
 export function claudeSession(cwd, { write = false } = {}) {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -64,4 +65,12 @@ test('skills: those installed in either app are found, newest version, each once
   assert.deepEqual(installed(home).map(s => [s.id, s.about]).sort(), [
     ['installed/claude/mine', 'my own'], ['installed/pony/review', 'from a Claude plugin'], ['installed/tool/build', 'new'],
   ])
+})
+
+test('skills: the built-in Karpathy skill is the indexed original, and both apps load it', () => {
+  const panel = p => readFileSync(new URL(`../panel/${p}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  const text = panel('codex-skills/karpathy-guidelines/SKILL.md')
+  assert.equal(createHash('sha256').update(text).digest('hex'), all.find(s => s.skill === 'karpathy-guidelines').sha256)
+  assert.deepEqual(JSON.parse(panel('.claude-plugin/plugin.json')).skills, ['./codex-skills/karpathy-guidelines'])
+  assert.equal(JSON.parse(panel('.codex-plugin/plugin.json')).skills, './codex-skills/')
 })

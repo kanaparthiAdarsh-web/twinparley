@@ -20,6 +20,13 @@ test('share: only typed messages and final answers, without secrets or app notic
   assert.deepEqual(messages.map(m => m.text), ['Make a page', 'Also prices', 'Done. key [secret removed]'])
 })
 
+test('share: a chat nobody typed in is a helper; one typed message makes it the person\'s', () => {
+  const by = turnOrigin => JSON.stringify({ type: 'user', uuid: turnOrigin, turnOrigin, message: { content: 'x' } })
+  assert.equal(talk(by('host_synthetic')).helper, true)
+  assert.equal(talk([by('scheduled'), by('human')].join('\n')).helper, false)
+  assert.equal(talk(L('user', 'an older app')).helper, false)
+})
+
 test('share: adds only what is new, starts long chats short, and never repeats after a rewind', () => {
   const m = Array.from({ length: 60 }, (_, i) => ({ id: `m${i}`, role: i % 2 ? 'assistant' : 'user', text: 'x'.repeat(3000) }))
   assert.deepEqual(fresh(m.slice(0, 4), null), m.slice(0, 4))

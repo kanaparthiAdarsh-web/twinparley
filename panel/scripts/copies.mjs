@@ -36,6 +36,8 @@ export function openCopies(project) {
   }
 
   return {
+    now: snapshot,
+    between(a, b) { return { files: git(top, ['diff', '--name-only', '--no-renames', a, b]).split('\n').filter(Boolean), diff: git(top, ['diff', '--no-ext-diff', a, b]) } },
     // A copy sits inside .duo so tools still find the project's installed packages above it.
     open(name) {
       const base = snapshot(), path = join(work, name)
