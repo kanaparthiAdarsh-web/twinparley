@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { codexLogin, codexSetup, codexStatus } from './codex.mjs'
 import { columns } from './chart.mjs'
 import { change, stats } from './stats.mjs'
-import { find, line, open as openSkill } from './skills.mjs'
+import { answer, open as openSkill, wider } from './skills.mjs'
 import { duo, SAYS, scene, withTeam } from './duo.mjs'
 import { current, goOn, report, start, stop } from './hub.mjs'
 import { whoCanWork } from './who.mjs'
@@ -117,12 +117,12 @@ export function dashboard(project, agents = { codexStatus, claudeState, checks }
 const text = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false })
 const TOOLS = [{
   name: 'find_skill',
-  description: 'Search all installed skills and 1,200 more (tech, design, frontend, backend, infrastructure, trading, motion, editing, testing, security, marketing, automation). Use before specialised work. Returns the 5 best matches.',
-  inputSchema: text({ task: { type: 'string', description: 'The job in a few English keywords' } }, ['task']),
+  description: 'Find the right skill for one kind of work, from a hand-made map, the installed skills and 1,223 more (design, frontend, backend, motion, 3D, testing, security, marketing, trading and others). Use once per kind of work, before specialised work.',
+  inputSchema: text({ task: { type: 'string', description: 'One kind of work in 2 to 4 plain English words, like scroll animation. No names or private details' }, wider: { type: 'boolean', description: 'Also search the public skills.sh directory with these words. Only if a normal search had nothing useful' } }, ['task']),
 }, {
   name: 'open_skill',
   description: 'Read one skill found with find_skill. Open only the one that fits the job.',
-  inputSchema: text({ id: { type: 'string' }, user_approved: { type: 'boolean', description: 'True only if the user approved this held skill in the chat' } }, ['id']),
+  inputSchema: text({ id: { type: 'string' }, user_approved: { type: 'boolean', description: 'True only if the user approved this held or unchecked skill in the chat' } }, ['id']),
 }, {
   name: 'team_start',
   description: 'Let Claude and Codex work as a team on this project, in the background. Give 1 to 12 parts; parts that do not need each other run at the same time, each in its own copy, then get tested, checked by the other agent and joined. With plan: true and no parts, both agents debate a plan until they agree, split it into phases and pick a model for each. Without either, they debate the goal as a question and return one answer: nothing gets built, so use that only if the user wants just an answer. Each phase gets 2 to 5 fitting skills. At the end Codex and Claude both check everything until both agree, a short report goes in .duo/combined.md and all worker sessions close. By default do the work alone, also big jobs: a team costs more tokens. Use this only if the user asks for both agents, a team or a debate, or with partner: true if tests still fail after you tried three times. Then call team_status.',
@@ -158,14 +158,14 @@ function serve() {
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
     if (m.method === 'initialize' && /codex/i.test(m.params?.clientInfo?.name ?? '')) driver = 'codex'
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.9.0' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.10.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
     const say = words => send({ id: m.id, result: { content: [{ type: 'text', text: words }] } })
     try {
       const args = m.params.arguments ?? {}
-      if (m.params.name === 'find_skill') return say(find(String(args.task ?? '')).map(line).join('\n') || 'No skill matches. Try other words, or work without one.')
+      if (m.params.name === 'find_skill') return say(args.wider === true ? await wider(String(args.task ?? '')) : answer(String(args.task ?? '')))
       if (m.params.name === 'open_skill') return say(await openSkill(String(args.id ?? ''), { userApproved: args.user_approved === true }))
       const given = args.project
       if (typeof given !== 'string' || !isAbsolute(given) || !statSync(given).isDirectory()) throw new Error('project must be the full path of an existing folder')

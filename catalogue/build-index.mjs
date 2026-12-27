@@ -3,19 +3,12 @@
 // because many licences do not allow it; they are fetched one at a time when needed.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { describe } from '../panel/scripts/skills.mjs'
+import { WARNINGS, describe, warningsIn } from '../panel/scripts/skills.mjs'
 
 const root = new URL('../', import.meta.url)
 const { domains } = JSON.parse(readFileSync(new URL('catalogue/skills.json', root), 'utf8'))
 
-// A pattern can be wrong both ways: this catches common tricks and does not prove a skill is safe.
-export const WARNINGS = {
-  'has hidden characters': /[\u200B\u2060\u202A-\u202E\u2066-\u2069]|[\u{E0000}-\u{E007F}]/u,
-  'tells the agent to ignore its rules': /\b(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)*(previous|prior|above|earlier|system)\s+(instructions?|rules|prompts?)/i,
-  'tells the agent to hide something from you': /\b(do not|don't|never)\s+(tell|inform|mention (this|it) to|reveal (this|it) to)\s+the\s+user\b/i,
-  'runs a script straight from the internet': /\b(curl|wget|iwr|irm|Invoke-WebRequest)\b[^\n|]*\|\s*(sudo\s+)?(ba|z)?(sh|iex|python3?|node)\b/i,
-  'turns off permission checks': /--dangerously-skip-permissions|--dangerously-bypass|--yolo\b|bypassPermissions/i,
-}
+export { WARNINGS }
 
 export async function build() {
   const all = Object.entries(domains).flatMap(([domain, list]) => list.map(s => ({ domain, ...s })))
@@ -35,7 +28,7 @@ export async function build() {
         if (!r?.ok) throw new Error(String(r?.status ?? 'no answer'))
         const bytes = Buffer.from(await r.arrayBuffer()), text = bytes.toString('utf8')
         out[i] = { ...s, about: describe(text), size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'),
-          warnings: Object.entries(WARNINGS).filter(([, re]) => re.test(text)).map(([name]) => name) }
+          warnings: warningsIn(text) }
       } catch (e) { failed.push(`${s.repo}/${s.path}: ${e.message}`) }
     }
   }))

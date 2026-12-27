@@ -3,7 +3,8 @@
 Status: the hub, panel, shared memory, skill finder and chat link are built. Parts not built yet are
 listed in [The hub as built](#the-hub-as-built).
 What it does and why is in [the design](design.md). The skills are in
-[the skill catalogue](skill-catalogue.md). This page explains how the parts fit together.
+[the skill catalogue](skill-catalogue.md). This page explains how the parts fit together. For the short
+version, from your sentence to a checked result, read [the master architecture](master.md).
 
 ## The whole system
 
@@ -174,14 +175,15 @@ Rules that keep this safe:
 
 ## Skills in every domain
 
-The catalogue has 1,200 skills, 100 in each of 12 domains: technology, design, frontend,
+The catalogue has 1,223 skills, at least 100 in each of 12 domains: technology, design, frontend,
 backend, infrastructure, trading, motion and effects, editing, testing, security, marketing
 and sales, automation.
 
 - **No repeats.** If two skills have the same name or nearly the same name, the more-installed
   one stays and the next different skill takes the free place. A skill appears in one domain only.
 - **First choice.** 100 hand-picked skills, one per job, are tried before the rest.
-- **How one is chosen:** match the job, prefer first choice, check it still exists, then
+- **The map comes first.** 62 common jobs have a settled skill in [skill-map](../panel/skill-map/README.md).
+- **How one is chosen otherwise:** match the job, prefer first choice, check it still exists, then
   download that one at a fixed version. Nothing else is loaded.
 - **Why not load them all:** the first 100 alone hold about 156,000 words. Twelve domains
   would be far more than an agent can usefully read, and would cost tokens on every job.
@@ -198,8 +200,9 @@ Codex each found and opened the same skill by themselves.
 
 | What sits in every chat | Tokens (measured with Claude Haiku) |
 |---|---|
-| All 1,200 skills listed the usual way (estimate from a sample of 100) | about 115,000 |
-| twinparley's three tools instead | 385 |
+| The first 1,200 skills listed the usual way (estimate from a sample of 100) | about 115,000 |
+| twinparley's three tools instead, on 2026-12-23 | 385 |
+| The four built-in skills' descriptions and longer tool texts, added since | about 300 (estimate) |
 | One search, when needed | about 300 |
 | Opening one skill, when needed | about 2,000 for a middle-sized one (estimate) |
 
@@ -317,7 +320,7 @@ box. Working now: connection status, both apps' limits, `Connect`, `Customize`, 
 | Skills installed in either app, usable from both | Working; a plugin's own tools, hooks and panels do not carry over |
 | Animations of real activity | Built; the disagreement window opens during a real disagreement |
 | Codex: the same dashboard as a page in its in-app browser | Built; Codex does not let plugins draw panels yet |
-| 1,200 skills found and opened on demand | Working in both apps |
+| 1,223 skills found and opened on demand | Working in both apps |
 | Shared memory `.duo/combined.md`, written by a script after each turn | Built for both apps |
 | Compress a chat that is 50% full when a turn ends | Built for Claude Code; Codex does this itself |
 | Mode and main agent | Used by the hub |

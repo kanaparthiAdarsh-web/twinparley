@@ -1804,6 +1804,60 @@
     "firstChoice": false,
     "commit": "fab973be4785b7f18d776479b74636c62490bb04",
     "path": "skills/design-systems-slds2-migrate/SKILL.md"
+   },
+   {
+    "skill": "svg-logo-designer",
+    "repo": "rknall/claude-skills",
+    "installs": 11096,
+    "licence": "None stated",
+    "firstChoice": false,
+    "commit": "ca7fbd0e07f824b119030f323da3409bc779f9bc",
+    "path": "svg-logo-designer/SKILL.md"
+   },
+   {
+    "skill": "logo-design",
+    "repo": "kaankiziltug/logo-design-skill",
+    "installs": 7715,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "9e92d677c1c4b971c13f492d62d81a3de7d27442",
+    "path": "skills/logo-design/SKILL.md"
+   },
+   {
+    "skill": "macos-design-guidelines",
+    "repo": "ehmo/platform-design-skills",
+    "installs": 5823,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "571fd52e2d9705253a73b8f919a424ff95ad5bbe",
+    "path": "skills/macos/SKILL.md"
+   },
+   {
+    "skill": "design-taste-frontend",
+    "repo": "leonxlnx/taste-skill",
+    "installs": 936254,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "033b4aa63209158a6a8dd90c8a20bc2e782efbca",
+    "path": "skills/taste-skill/SKILL.md"
+   },
+   {
+    "skill": "oil-ui",
+    "repo": "oil-oil/oil-ui",
+    "installs": 9240,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "5c8578209764900df93fba6762cd74ba88e23cab",
+    "path": "SKILL.md"
+   },
+   {
+    "skill": "unslop",
+    "repo": "heydamir/unslop",
+    "installs": 0,
+    "licence": "CC-BY-4.0",
+    "firstChoice": false,
+    "commit": "86c7e48a902b3ebab404a79489efdf16ae068773",
+    "path": "skills/unslop/SKILL.md"
    }
   ],
   "frontend": [
@@ -2706,6 +2760,51 @@
     "firstChoice": false,
     "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
     "path": "agent-skills/codex/web-technique-to-skill/SKILL.md"
+   },
+   {
+    "skill": "tauri-v2",
+    "repo": "nodnarbnitram/claude-code-extensions",
+    "installs": 9343,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "35e7f7deae689e12b94f9c242b8f59efe0f66476",
+    "path": "plugins/cce-tauri/skills/tauri-v2/SKILL.md"
+   },
+   {
+    "skill": "firecrawl-website-design-clone",
+    "repo": "firecrawl/firecrawl-workflows",
+    "installs": 34111,
+    "licence": "ISC",
+    "firstChoice": false,
+    "commit": "d2a986240f9d786ae54fc33fcfd9ad37308e9cc3",
+    "path": "skills/firecrawl-website-design-clone/SKILL.md"
+   },
+   {
+    "skill": "debug-optimize-lcp",
+    "repo": "chromedevtools/chrome-devtools-mcp",
+    "installs": 5943,
+    "licence": "BSD-3-Clause",
+    "firstChoice": false,
+    "commit": "7d222da663ed652844e1911c3491710b220e8576",
+    "path": "skills/debug-optimize-lcp/SKILL.md"
+   },
+   {
+    "skill": "electron-development",
+    "repo": "mindrally/skills",
+    "installs": 1717,
+    "licence": "Apache-2.0",
+    "firstChoice": false,
+    "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+    "path": "electron-development/SKILL.md"
+   },
+   {
+    "skill": "hotkey",
+    "repo": "lobehub/lobehub",
+    "installs": 4134,
+    "licence": "Own licence file",
+    "firstChoice": false,
+    "commit": "94e90e5758514515c491768d4769e6800d298c3f",
+    "path": ".agents/skills/hotkey/SKILL.md"
    }
   ],
   "backend": [
@@ -3608,6 +3707,24 @@
     "firstChoice": false,
     "commit": "72b50b3a8e3730d0d4f715cb8202740894414f74",
     "path": "skills/csharp-mstest/SKILL.md"
+   },
+   {
+    "skill": "redis-core",
+    "repo": "redis/agent-skills",
+    "installs": 5958,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "74708dab4b3f81a9845803c3f642a4f7d443af69",
+    "path": "skills/redis-core/SKILL.md"
+   },
+   {
+    "skill": "upstash-ratelimit-js",
+    "repo": "upstash/skills",
+    "installs": 24838,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "79aa398285f0f00be181686dc0259eca3385a98e",
+    "path": "skills/upstash-ratelimit-js/SKILL.md"
    }
   ],
   "infrastructure": [
@@ -4510,6 +4627,24 @@
     "firstChoice": false,
     "commit": "fe73fb33a09ee6562eeec7415a3f9a3bcf795177",
     "path": "plugins/developer-kit-typescript/skills/nextjs-deployment/SKILL.md"
+   },
+   {
+    "skill": "docker-compose-patterns",
+    "repo": "docker/skills",
+    "installs": 5478,
+    "licence": "Apache-2.0",
+    "firstChoice": false,
+    "commit": "80c327c9d2303393b0604aa04a61bfe84bb0e739",
+    "path": "skills/docker-compose-patterns/SKILL.md"
+   },
+   {
+    "skill": "docker-patterns",
+    "repo": "affaan-m/ecc",
+    "installs": 18973,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "88e768f5966094ce7ee163d205ce61c0a566ae31",
+    "path": "skills/docker-patterns/SKILL.md"
    }
   ],
   "trading": [
@@ -6314,6 +6449,42 @@
     "firstChoice": false,
     "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
     "path": "agent-skills/web-design/cinematic-gsap-lenis-motion-system/SKILL.md"
+   },
+   {
+    "skill": "scroll-world",
+    "repo": "oso95/scroll-world",
+    "installs": 6409,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "71cc36d3bb150248ae36a2c552f9cbf88802a79c",
+    "path": "skills/scroll-world/SKILL.md"
+   },
+   {
+    "skill": "build-threejs-scroll-worlds",
+    "repo": "mengto/skills",
+    "installs": 3367,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
+    "path": "agent-skills/web-design/build-threejs-scroll-worlds/SKILL.md"
+   },
+   {
+    "skill": "sculta",
+    "repo": "wrong-nebula/sculta",
+    "installs": 0,
+    "licence": "GPL-3.0",
+    "firstChoice": false,
+    "commit": "6b63c235f32a2a57ebeb0b914f04cd6b4e669208",
+    "path": "skills/sculta/SKILL.md"
+   },
+   {
+    "skill": "scroll-world-storytelling",
+    "repo": "mengto/skills",
+    "installs": 3018,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "e822e1e038c94172ed35ecf986c81249795bb7a8",
+    "path": "agent-skills/web-design/scroll-world-storytelling/SKILL.md"
    }
   ],
   "editing": [
@@ -8118,6 +8289,15 @@
     "firstChoice": false,
     "commit": "c4a409188c5ce61e24a4de376bdbe39954f71b3e",
     "path": "kelos-e2e/SKILL.md"
+   },
+   {
+    "skill": "testing-setup",
+    "repo": "android/skills",
+    "installs": 4627,
+    "licence": "Own licence file",
+    "firstChoice": false,
+    "commit": "c3391a1fd07434c7d4e4b34838cbca26e5f569d0",
+    "path": "testing/testing-setup/SKILL.md"
    }
   ],
   "security": [
@@ -9020,6 +9200,33 @@
     "firstChoice": false,
     "commit": "80c327c9d2303393b0604aa04a61bfe84bb0e739",
     "path": "skills/docker-sandboxes-kits/SKILL.md"
+   },
+   {
+    "skill": "redis-security",
+    "repo": "redis/agent-skills",
+    "installs": 3699,
+    "licence": "MIT",
+    "firstChoice": false,
+    "commit": "74708dab4b3f81a9845803c3f642a4f7d443af69",
+    "path": "skills/redis-security/SKILL.md"
+   },
+   {
+    "skill": "better-auth-security-best-practices",
+    "repo": "better-auth/skills",
+    "installs": 56649,
+    "licence": "None stated",
+    "firstChoice": false,
+    "commit": "20c9e88a5c007461a703f1c213572b073196113e",
+    "path": "security/SKILL.md"
+   },
+   {
+    "skill": "firebase-apk-scanner",
+    "repo": "trailofbits/skills",
+    "installs": 7465,
+    "licence": "CC-BY-SA-4.0",
+    "firstChoice": false,
+    "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+    "path": "plugins/firebase-apk-scanner/skills/firebase-apk-scanner/SKILL.md"
    }
   ],
   "marketing": [

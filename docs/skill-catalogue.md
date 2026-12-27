@@ -1,6 +1,6 @@
 # Skill catalogue
 
-1200 skills in 12 domains, collected 2026-12-23. No skill appears twice.
+1,223 skills in 12 domains: 1,200 collected 2026-12-23, and [23 chosen by hand](#added-by-hand) on 2026-12-27. No skill appears twice.
 
 **How they were chosen:** ranked by installs on [skills.sh](https://www.skills.sh), sorted into domains by name, repeats removed, and each file confirmed to exist on GitHub that day. At most 10 per publisher in a domain, except one marketing collection.
 
@@ -1282,3 +1282,33 @@ Trading leaves out skills found to handle wallets or place orders by their name;
 | 98 | [whatsapp](https://github.com/lusor-ai/lusor/blob/7b20b6e9d9d671cad6fcc3ec8326b5d615f34b7c/skills/whatsapp/SKILL.md) | lusor-ai/lusor | 14,427 | AGPL-3.0 |  |
 | 99 | [enterprise-agent-ops](https://github.com/affaan-m/ecc/blob/40de59afeb0e345d880c9847ee7e4abaf77a918e/skills/enterprise-agent-ops/SKILL.md) | affaan-m/ecc | 13,357 | MIT |  |
 | 100 | [msw-search](https://github.com/msw-git/msw-ai-coding-plugins-official/blob/4de4f1166414beaeb2a46223b1b9e528517c824e/plugins/msw-maker-base-skill/skills/msw-search/SKILL.md) | msw-git/msw-ai-coding-plugins-official | 13,252 | None stated |  |
+
+## Added by hand
+
+Added 2026-12-27 to fill gaps in design, scroll worlds, 3D, desktop, Redis, Docker and Android. 0 installs means the directory lists none.
+
+| Skill | Publisher | Domain | Installs | Licence |
+|---|---|---|---|---|
+| [svg-logo-designer](https://github.com/rknall/claude-skills/blob/ca7fbd0e07f824b119030f323da3409bc779f9bc/svg-logo-designer/SKILL.md) | rknall/claude-skills | design | 11,096 | None stated |
+| [logo-design](https://github.com/kaankiziltug/logo-design-skill/blob/9e92d677c1c4b971c13f492d62d81a3de7d27442/skills/logo-design/SKILL.md) | kaankiziltug/logo-design-skill | design | 7,715 | MIT |
+| [macos-design-guidelines](https://github.com/ehmo/platform-design-skills/blob/571fd52e2d9705253a73b8f919a424ff95ad5bbe/skills/macos/SKILL.md) | ehmo/platform-design-skills | design | 5,823 | MIT |
+| [design-taste-frontend](https://github.com/leonxlnx/taste-skill/blob/033b4aa63209158a6a8dd90c8a20bc2e782efbca/skills/taste-skill/SKILL.md) | leonxlnx/taste-skill | design | 936,254 | MIT |
+| [oil-ui](https://github.com/oil-oil/oil-ui/blob/5c8578209764900df93fba6762cd74ba88e23cab/SKILL.md) | oil-oil/oil-ui | design | 9,240 | MIT |
+| [unslop](https://github.com/heydamir/unslop/blob/86c7e48a902b3ebab404a79489efdf16ae068773/skills/unslop/SKILL.md) | heydamir/unslop | design | 0 | CC-BY-4.0 |
+| [tauri-v2](https://github.com/nodnarbnitram/claude-code-extensions/blob/35e7f7deae689e12b94f9c242b8f59efe0f66476/plugins/cce-tauri/skills/tauri-v2/SKILL.md) | nodnarbnitram/claude-code-extensions | frontend | 9,343 | MIT |
+| [firecrawl-website-design-clone](https://github.com/firecrawl/firecrawl-workflows/blob/d2a986240f9d786ae54fc33fcfd9ad37308e9cc3/skills/firecrawl-website-design-clone/SKILL.md) | firecrawl/firecrawl-workflows | frontend | 34,111 | ISC |
+| [debug-optimize-lcp](https://github.com/chromedevtools/chrome-devtools-mcp/blob/7d222da663ed652844e1911c3491710b220e8576/skills/debug-optimize-lcp/SKILL.md) | chromedevtools/chrome-devtools-mcp | frontend | 5,943 | BSD-3-Clause |
+| [electron-development](https://github.com/mindrally/skills/blob/7682ca77710e0971eab4e0ae5dddfa281aea0ba5/electron-development/SKILL.md) | mindrally/skills | frontend | 1,717 | Apache-2.0 |
+| [hotkey](https://github.com/lobehub/lobehub/blob/94e90e5758514515c491768d4769e6800d298c3f/.agents/skills/hotkey/SKILL.md) | lobehub/lobehub | frontend | 4,134 | Own licence file |
+| [redis-core](https://github.com/redis/agent-skills/blob/74708dab4b3f81a9845803c3f642a4f7d443af69/skills/redis-core/SKILL.md) | redis/agent-skills | backend | 5,958 | MIT |
+| [upstash-ratelimit-js](https://github.com/upstash/skills/blob/79aa398285f0f00be181686dc0259eca3385a98e/skills/upstash-ratelimit-js/SKILL.md) | upstash/skills | backend | 24,838 | MIT |
+| [docker-compose-patterns](https://github.com/docker/skills/blob/80c327c9d2303393b0604aa04a61bfe84bb0e739/skills/docker-compose-patterns/SKILL.md) | docker/skills | infrastructure | 5,478 | Apache-2.0 |
+| [docker-patterns](https://github.com/affaan-m/ecc/blob/88e768f5966094ce7ee163d205ce61c0a566ae31/skills/docker-patterns/SKILL.md) | affaan-m/ecc | infrastructure | 18,973 | MIT |
+| [scroll-world](https://github.com/oso95/scroll-world/blob/71cc36d3bb150248ae36a2c552f9cbf88802a79c/skills/scroll-world/SKILL.md) | oso95/scroll-world | motion | 6,409 | MIT |
+| [build-threejs-scroll-worlds](https://github.com/mengto/skills/blob/e822e1e038c94172ed35ecf986c81249795bb7a8/agent-skills/web-design/build-threejs-scroll-worlds/SKILL.md) | mengto/skills | motion | 3,367 | MIT |
+| [sculta](https://github.com/wrong-nebula/sculta/blob/6b63c235f32a2a57ebeb0b914f04cd6b4e669208/skills/sculta/SKILL.md) | wrong-nebula/sculta | motion | 0 | GPL-3.0 |
+| [scroll-world-storytelling](https://github.com/mengto/skills/blob/e822e1e038c94172ed35ecf986c81249795bb7a8/agent-skills/web-design/scroll-world-storytelling/SKILL.md) | mengto/skills | motion | 3,018 | MIT |
+| [testing-setup](https://github.com/android/skills/blob/c3391a1fd07434c7d4e4b34838cbca26e5f569d0/testing/testing-setup/SKILL.md) | android/skills | testing | 4,627 | Own licence file |
+| [redis-security](https://github.com/redis/agent-skills/blob/74708dab4b3f81a9845803c3f642a4f7d443af69/skills/redis-security/SKILL.md) | redis/agent-skills | security | 3,699 | MIT |
+| [better-auth-security-best-practices](https://github.com/better-auth/skills/blob/20c9e88a5c007461a703f1c213572b073196113e/security/SKILL.md) | better-auth/skills | security | 56,649 | None stated |
+| [firebase-apk-scanner](https://github.com/trailofbits/skills/blob/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/firebase-apk-scanner/skills/firebase-apk-scanner/SKILL.md) | trailofbits/skills | security | 7,465 | CC-BY-SA-4.0 |

@@ -196,7 +196,8 @@ export const real = {
     } catch (e) { return { ok: false, tail: e.message } }
   },
   skill: id => openSkill(id),
-  find: words => findSkill(words, 4).filter(s => !s.warnings.length && (s.size ?? 0) < GUIDES / 2),
+  // autopilot runs a whole job and asks the person; a worker has one part and nobody to ask
+  find: words => findSkill(words, 4).filter(s => s.id !== 'twinparley/autopilot' && !s.warnings.length && (s.size ?? 0) < GUIDES / 2),
 }
 
 export async function work(project, job, use = real) {

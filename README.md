@@ -74,8 +74,11 @@ If one agent reaches its limit in the middle, the other carries on from the same
 
 - **Shared memory.** `.duo/combined.md` records which agent changed which files. A script writes it, so it costs no tokens to write.
 - **One dashboard.** Both 5-hour and weekly limits, team tokens per day, and the mode.
-- **1,200 skills on demand.** Two small tools find and open one skill when it is needed, instead of loading them all.
+- **1,223 skills on demand.** Two small tools find and open one skill when it is needed, instead of loading them all. A [hand-made map](panel/skill-map/README.md) settles 62 common jobs, so the same kind of work gets the same skill.
 - **Karpathy guidelines built in.** Four habits for coding: think first, keep it simple, change only what is needed, and check the result. Written by [others](https://github.com/multica-ai/andrej-karpathy-skills) from Andrej Karpathy's public remarks; he did not make or endorse this plugin.
+- **Premium UI built in.** One short design skill, about 1,000 tokens, for websites, dashboards, app screens and scroll-driven 3D pages. Written for twinparley from the ideas of [ten well-known design skills](panel/NOTICE.md#premium-ui).
+- **Autopilot.** Say "an app like X": the agent studies what X shows in public, suggests improvements, asks you once, then builds with the right skills and checks the result.
+- **Human mind.** A short skill on how people notice, wait and choose, and how to spot manipulation.
 - **Your Claude chat in Codex.** A short copy, so you can carry on in the other app.
 
 <p align="center">
@@ -127,7 +130,7 @@ twinparley has no online service and no account, and collects nothing. It runs o
 ## More
 
 [Setup guide](INSTALL.md) &middot; [every feature](panel/README.md) &middot; [how it works](docs/architecture.md) &middot;
-[the 1,200 skills](docs/skill-catalogue.md) &middot; [first plan](docs/design.md) &middot; [the experiment](docs/proof.md)
+[the 1,223 skills](docs/skill-catalogue.md) &middot; [first plan](docs/design.md) &middot; [the experiment](docs/proof.md)
 
 To run the tests: `npm test`. They use fake agents, so they cost no tokens. `node assets/render.mjs` makes the film again.
 
