@@ -130,7 +130,7 @@ twinparley has no online service and no account, and collects nothing. It runs o
 ## More
 
 [Setup guide](INSTALL.md) &middot; [every feature](panel/README.md) &middot; [how it works](docs/architecture.md) &middot;
-[the 1,223 skills](docs/skill-catalogue.md) &middot; [first plan](docs/design.md) &middot; [the experiment](docs/proof.md)
+[master architecture](docs/master.md) &middot; [the 1,223 skills](docs/skill-catalogue.md) &middot; [first plan](docs/design.md) &middot; [the experiment](docs/proof.md)
 
 To run the tests: `npm test`. They use fake agents, so they cost no tokens. `node assets/render.mjs` makes the film again.
 
