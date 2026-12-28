@@ -8,6 +8,7 @@ To install in Claude Code in one step, run `/plugin install twinparley --marketp
 - **Claude Code:** a small panel above the message box. It also shows the figures of Ponytail
   and Token Optimizer if they are installed. In `Customize`, each other plugin can be `figures`,
   `full` or `hidden`. A hidden Ponytail or Token Optimizer comes back by itself when it has an alert. `/twinparley` hides or shows it.
+  In Antigravity it shows only the two logos with their 5-hour and weekly limits, and hides other plugins' panels.
 - **Codex:** Codex does not let plugins draw a panel, so the same information is a small page
   for its in-app browser. Say "open the twinparley dashboard". The page is served on this
   computer only, while that Codex session is open.

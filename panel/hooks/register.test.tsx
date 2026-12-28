@@ -178,3 +178,47 @@ test('graphs open on a press, show more as more, and close again', async ($, on)
   expect(await has(/No team jobs yet/)).toBe(true)
   expect(await has(/not measured yet/)).toBe(true)
 })
+
+test('Antigravity shows only two logos and four limits; every other app keeps the whole panel', async ($, on) => {
+  mock.clock(on)
+  let path = 'C:\\Users\\me\\AppData\\Roaming\\Antigravity IDE\\CachedData\\1', state = 'connected'
+  let rows: string[] = []
+  on('env.get', () => ({ value: path }))
+  // The limits tile is off, since this view has no button to turn it on again.
+  on('state.get', (_, e) => ({ value: { version: 1, value:
+    e.key === 'codex' ? { state, limits }
+    : e.key === 'claude' ? { limits, context: 10, cost: null, now: 1 }
+    : e.key === 'tiles' ? { limits: false, animation: true, 'auto-compress': true, 'chat in Codex': true }
+    : BANDS[e.key] } }))
+  on('ui.render', { component: 'AbovePromptList' }, (_, e, next) => {
+    rows = e.props.rows.map(r => r.plugin)
+    return next(e)
+  })
+  const see = async (surface: 'vscode' | 'desktop') => {
+    const ui = await $.ui.mount({ ...BAND, surface } as any)
+    const count = async (what: any) => (await ui.findAll(what)).length
+    const seen = {
+      logos: (await ui.findAll({ type: 'Svg' })).filter(s => ['Claude', 'Codex'].includes((s.props as any).alt)).length,
+      limits: await count({ type: 'Text', text: /^(21|96)%$/ }),
+      buttons: await count({ type: 'Button' }),
+      others: await count({ type: 'Text', text: /^(Ponytail|Token Optimizer)$/ }),
+    }
+    await ui.unmount()
+    const list = await $.ui.mount({ ...BAND, component: 'AbovePromptList', surface, props: { ...BAND.props, rows: ['ponytail', 'mystery', 'twinparley'].map(plugin => ({ plugin })) } } as any)
+    await list.unmount()
+    return seen
+  }
+  expect(await see('vscode')).toEqual({ logos: 2, limits: 4, buttons: 0, others: 0 })
+  expect(rows).toEqual(['twinparley'])
+  state = 'signed-out'
+  expect((await see('vscode')).buttons).toBe(1)
+  state = 'connected'
+  for (const [surface, where] of [['desktop', path], ['vscode', 'C:\\Users\\antigravity\\AppData\\Roaming\\Code\\CachedData\\1']] as const) {
+    path = where
+    const seen = await see(surface)
+    expect(seen.logos).toBe(0)
+    expect(seen.buttons).toBeGreaterThan(5)
+    expect(seen.others).toBe(2)
+    expect(rows).toEqual(['twinparley', 'mystery'])
+  }
+})
