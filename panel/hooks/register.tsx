@@ -5,6 +5,7 @@ import type { Choices, Claude, Codex, Debate, Limit, Limits, Other, Preview, Sta
 import { whoCanWork } from '../scripts/who.mjs'
 import { change, COLORS, columns, short } from '../scripts/chart.mjs'
 import { duo, SAYS, scene, withTeam } from '../scripts/duo.mjs'
+import { CLAUDE, CODEX } from './logos.mjs'
 
 const SETTINGS = '.duo/settings.json' // the folder both agents share
 const NONE: Limits = { fiveHour: null, week: null }
@@ -261,6 +262,10 @@ export const arrange = <R extends { plugin: string }>(rows: readonly R[], shown:
   return [...ours, ...rows.filter(r => r.plugin !== 'twinparley' && (views[r.plugin] ?? (shown.includes(r.plugin) ? 'figures' : 'full')) === 'full')]
 }
 
+// Antigravity shows only the two logos and their limits. It draws as VS Code does, so its own cache folder tells them apart.
+const isAntigravity = async ($: EngineInterface, surface: string) =>
+  surface === 'vscode' && /[\\/]Antigravity[^\\/]*[\\/]CachedData[\\/]/i.test((await $.env.get('VSCODE_CODE_CACHE_PATH')) ?? '')
+
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -350,6 +355,7 @@ export const register: Register = on => {
     const [cx, cl, picked, show, custom, how] = [
       await read($, codex), await read($, claude), await read($, choices), await read($, tiles), await read($, isCustomizing), await read($, views),
     ]
+    const isMini = await isAntigravity($, e.surface)
     const others = await readOthers($)
     const viewOf = (p: string): View => how[p] ?? (others.some(o => o.plugin === p) ? 'figures' : 'full')
     // A hidden plugin comes back by itself while it has something important to say.
@@ -370,14 +376,25 @@ export const register: Register = on => {
     )
     const agent = (name: string, state: Codex['state'], limits: Limits, button?: RenderChildren) => (
       <Box alignItems="center" columnGap={1}>
-        <Text color={state === 'connected' ? 'success' : 'inactive'}>●</Text>
-        <Text bold>{name}</Text>
+        {isMini
+          ? picture(`<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24">${name === 'Claude' ? CLAUDE : CODEX}</svg>`, name, 18)
+          : <Text color={state === 'connected' ? 'success' : 'inactive'}>●</Text>}
+        {!isMini && <Text bold>{name}</Text>}
         {state !== 'connected' && <Text dimColor>{STATES[state]}</Text>}
         {button}
-        {show.limits && meter('5h', limits.fiveHour)}
-        {show.limits && meter('week', limits.week)}
+        {(isMini || show.limits) && meter('5h', limits.fiveHour)}
+        {(isMini || show.limits) && meter('week', limits.week)}
       </Box>
     )
+    const agents = [
+      agent('Claude', 'connected', cl.limits),
+      agent('Codex', cx.state, cx.limits, cx.state === 'signed-out'
+        ? <Button key="connect" label="Connect" variant="primary" onPress={() => { void connect($) }} />
+        : cx.state === 'missing'
+          ? <Button key="recheck" plain label="Check again" onPress={() => refreshCodex($)} />
+          : null),
+    ]
+    if (isMini) return <Box alignItems="center" flexWrap="wrap" columnGap={3} rowGap={1} paddingX={1}>{agents}</Box>
     // Flat text buttons; only the chosen one is filled, so rows stay light and never touch.
     const pick = (key: string, label: string, isOn: boolean, onPress: () => Promise<unknown>) => (
       <Button key={key} label={label} {...(isOn ? { variant: 'primary' as const } : { plain: true as const, dimColor: true })} onPress={onPress} />
@@ -411,12 +428,7 @@ export const register: Register = on => {
           {show.animation && act !== 'conflict' && <Box flexShrink={0}>{picture(duo(act), SAYS[act], 96, 48)}</Box>}
           <Box flexDirection="column" flexGrow={1} flexShrink={1} rowGap={1}>
             <Box alignItems="center" justifyContent="space-between" flexWrap="wrap" columnGap={2} rowGap={1}>
-              {agent('Claude', 'connected', cl.limits)}
-              {agent('Codex', cx.state, cx.limits, cx.state === 'signed-out'
-                ? <Button key="connect" label="Connect" variant="primary" onPress={() => { void connect($) }} />
-                : cx.state === 'missing'
-                  ? <Button key="recheck" plain label="Check again" onPress={() => refreshCodex($)} />
-                  : null)}
+              {agents}
             </Box>
             <Box alignItems="center" justifyContent="space-between" flexWrap="wrap" columnGap={2} rowGap={1}>
               <Box alignItems="center" columnGap={1}>
@@ -489,6 +501,9 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
     const shown = (await readOthers($)).map(o => o.plugin)
     drawn = e.props.rows.map(r => r.plugin).filter(p => p !== 'twinparley') // for the list in Customize
-    return next({ ...e, props: { ...e.props, rows: arrange(e.props.rows, shown, await read($, views)) } })
+    const rows = (await isAntigravity($, e.surface))
+      ? e.props.rows.filter(r => r.plugin === 'twinparley')
+      : arrange(e.props.rows, shown, await read($, views))
+    return next({ ...e, props: { ...e.props, rows } })
   })
 }
