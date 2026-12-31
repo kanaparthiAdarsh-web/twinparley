@@ -74,7 +74,7 @@ agent. Its use is a second look, and carrying on when one app is out of limit.
 
 | Tool | What it does |
 |---|---|
-| `team_start` | Runs 1 to 12 parts, at most 3 at once. With `plan`, both agents make the parts themselves. With only a goal, they debate it as a question |
+| `team_start` | Runs 1 to 12 parts, at most 6 at once. With `research`, both search the web and a script checks the sources. With `plan`, both agents make the parts themselves. With only a goal, they debate it as a question |
 | `team_status` | Waits up to 50 seconds and gives a short report; can also stop or continue a job |
 
 | Mode | What happens |
@@ -112,10 +112,12 @@ check all changes since the plan. Chats that nobody typed in are not copied to C
 | Test output without passing or repeated lines; no file read twice; model by size; measured results | Token Optimizer |
 | Checks at the end, not a second session for every part | measured here: a new session costs about 1,000 to 7,000 new tokens before it does anything |
 
-- **Lead:** Claude or Codex does the writing; with Both, the one with fewer parts, then the one with more limit left.
+- **Lead:** Claude or Codex does the writing; with Both, the one with fewer parts now, then the one that got fewer so far, then the one with more limit left.
 - **One part only:** the other agent checks that part; there is no separate final check.
-- **One agent by default:** both apps are told to work alone, unless you ask for a team or the tests still fail
-  after three tries. Then `partner` gives that one part to the other agent, without a second check.
+- **Both by default:** the app you type in keeps half of the pieces and gives the other half away with `partner`, without
+  a second check. With one main agent chosen, it works alone unless you ask, or the tests still fail after three tries.
+- **Takeover in a normal chat:** `carry.mjs` reads the end of the chat. Only a real limit message from the last 30 minutes counts,
+  and each request is taken over once. It becomes a one-part job for the other agent.
 - **Tests fail:** the same agent tries again with a stronger model. The third and last try goes to the other
   agent, if it can work. Work that still
   fails is not joined; it is kept as a patch in the job's folder.
@@ -240,7 +242,8 @@ opens, works, reports and closes. A closed session uses no tokens.
 Rules:
 
 1. **Only independent parts run together.** If part B needs part A, B waits.
-2. **At most 3 workers at once** to begin with. More would reach your usage limits sooner.
+2. **At most 6 workers at once.** More would reach your usage limits sooner. A finished worker closes at once, and a new one takes
+   the next piece: carrying the old chat along would cost its tokens again.
 3. **Each worker has its own copy** of the project, so workers cannot overwrite each other.
    The hub joins finished copies one at a time and runs the tests after each. If two changed
    the same lines, the main session decides.

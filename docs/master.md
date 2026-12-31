@@ -10,17 +10,19 @@ ground, draw one plan, call the right trade for each job, inspect every floor.
         |     an example named? study what X shows in public
  2 PLAN       show what to keep and what to improve, ask ONCE, wait ...... autopilot, human-mind
         |     big choice: compare 2-3 ways, pick one, write it down
-        |     both agents asked for? they debate until they agree ........ team_start
+        |     big job, or a debate asked for? both debate until they agree  team_start
  3 TRADES     split by kind of work, one lead skill for each ............. find_skill
         |
         |        A  MAP     62 settled jobs ............ first
         |        B  LIST    1,223 pinned skills ........ if the map has no job for it
         |        C  WIDER   the public directory ....... if A and B have nothing; opened only with your yes
         |
- 4 BUILD      smallest working path first, open a skill only when its part starts
+ 4 BUILD      both agents at the same time, each with its own files, up to 6 workers each job
+        |     a worker is done: its chat closes and the next waiting piece starts in its place
+        |     one agent out of limit: the other carries on, in a team and in a normal chat
         |
  5 INSPECT    run it, test it, look at it on phone and desktop, check security and speed
-        |     both agents asked for? both check until both agree
+        |     a planned job: both check until both agree
  6 HAND OVER  what works, what was checked, what was not, one next step
 ```
 
@@ -44,17 +46,43 @@ Each has its own file: when a skill applies, which one, and what **not** to use 
 | [Infrastructure](../panel/skill-map/infrastructure.md) | Docker and Compose |
 | [Desktop and mobile](../panel/skill-map/desktop-mobile.md) | Tauri, Electron, Mac, phone feel, Android |
 | [Video and images](../panel/skill-map/media.md) | AI video, video from code, AI images |
-| [Research and browser](../panel/skill-map/research.md) | studying an example, web research, browser, Instagram |
+| [Research and browser](../panel/skill-map/research.md) | the research team, studying an example, browser, Instagram |
 | [Thinking and planning](../panel/skill-map/thinking.md) | whole projects, how people choose, ideas, plans |
 | [Code](../panel/skill-map/code.md) | bugs, writing, review |
+
+## Research: accurate, with few tokens
+
+```
+ question
+    |
+ 1 KNOWN?     read research.gemini/INDEX.md ........ fits and fresh: stop here
+    |
+ 2 SEARCH     Claude: facts, options, resources, what can run together, what must go in order
+    |         Codex:  doubts, criticism, mistakes, what can be improved
+    |         Gemini: you paste the question and copy the report (optional)
+    |
+ 3 PROOF      a script opens every source and looks for the exact words ... no tokens
+    |         [checked]  [not found]  [not opened]  [no source]
+    |
+ 4 SUMMARY    one page: answer, choices, steps, mistakes, "Not proven"
+    |
+ 5 REUSE      later chats and workers read that page, not the internet
+```
+
+- **Is it genuine?** A point counts when its words are really on its page. It counts more when two agents found it on different websites.
+  A number or a pick may never rest on a point that is not proven. Gemini's claims count only if a checked point says the same.
+- **Where tokens are saved:** the proof check is a script; a Gemini report goes from the clipboard to a file, not through the chat; later chats
+  read one summary.
+- **What it cannot prove:** that a page itself is right. Pages that refuse scripts are marked `[not opened]`.
 
 ## How this saves tokens
 
 - **The agents never read the map.** A script does. The files hold about 12,000 characters; an agent sees only its own job.
 - **Short answers.** For a settled job `find_skill` now answers in about 440 characters instead of 760 (average of the 62 jobs).
 - **One skill per kind of work,** opened when that part starts, at most 5 in a job. Nothing is compared twice.
-- **One agent by default.** Two agents used more tokens in every measured job, so the second joins only when you ask or when tests
-  still fail after three tries.
+- **Teamwork costs more, so it has a switch.** Both agents work by default because the owner wants speed. In every measured job a team used
+  more tokens (36k against 23k, and 144k against 62k). Questions and small edits stay with one agent, and choosing one main agent on the
+  dashboard turns teamwork off.
 - **Our own skills are short:** 2,500 to 4,000 characters each.
 
 ## Why not every skill on GitHub

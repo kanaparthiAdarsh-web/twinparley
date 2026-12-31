@@ -69,7 +69,7 @@ Open a project that uses Git and type:
 Use both agents to build: a small to-do page with tests
 ```
 
-A team uses more tokens than one agent, so keep it for work that is worth a second look.
+A team uses more tokens than one agent. To save tokens, choose one main agent on the dashboard: it then works alone unless you ask for both.
 
 ## What you see while both agents build
 

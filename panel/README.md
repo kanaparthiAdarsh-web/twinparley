@@ -18,7 +18,7 @@ writes it, so no agent can forget and it uses no tokens. Both agents are told to
 If both work at the same moment, a change can be credited to the wrong agent.
 
 **Skills on demand:** 1,223 skills in 12 domains, behind two small tools, `find_skill` and
-`open_skill`. Apart from the four built-in skills below, the skill texts are not in this
+`open_skill`. Apart from the five built-in skills below, the skill texts are not in this
 repository, since many licences do not allow that. One is downloaded from its author's GitHub page when needed, checked against the exact
 version that was indexed, and kept in `~/.twinparley/skills`. 26 with risky wording are held
 back until you approve them. The check finds common tricks; it does not prove a skill is safe.
@@ -43,17 +43,26 @@ review a screen. It is guidance only: it runs no scripts and downloads nothing.
 **Skills of other plugins:** a skill installed in Claude Code or Codex can be found and used from
 both. A plugin's own tools, hooks and panels still work only in the app it was made for.
 
-**One agent by default:** the app you type in does the work alone, because in every measured job a team
-used more tokens. The other agent steps in only when you ask, when the tests still fail after three
-tries, or when a team worker runs out of limit. If the app you type in runs out itself, carry on in the
-other one: `.duo/combined.md` tells it what was done.
+**Both work by default:** for any job bigger than a small edit, the app you type in keeps half of the pieces and
+gives the other app the rest. This uses more tokens than one agent; in every measured job a team did. To save
+tokens, choose Claude or Codex as main agent on the dashboard: that one then works alone unless you ask.
+
+**Takeover:** if a used-up limit cuts off your request in a normal chat, the other agent finishes it in the
+background and writes the result in `.duo/combined.md`. It gets your last messages, without anything that looks
+like a key. It never publishes, pays or installs. A stopped Codex chat is noticed within about 3 minutes, and
+only while Claude Code is open in that project. Mode `off` turns this off.
+
+**Research:** ask for "research". `codex-skills/research-team` sends both agents to the web, a script opens every
+source (from your computer) and looks for the exact words, and the answer stays in `research.gemini/`, which Git
+ignores. For a Gemini report you paste the question and copy the result; then say "Gemini is ready" and the
+plugin reads your clipboard once.
 
 **Team work:** ask either app to "use both agents" or to "debate" something. Claude and Codex get
 separate parts, and the finished work arrives as unstaged changes. For a job to build they first debate
 a plan until both agree, split it into phases, and pick a model and up to 5 skills for each. At the end
-Codex and Claude both check until both agree, a short report goes in `.duo/combined.md`, and all worker
-sessions close. In the Claude desktop app its phases are sessions you can watch; Codex's phases are
-chats in the Codex app, archived at the end. It needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
+Codex and Claude both check until both agree, and a short report goes in `.duo/combined.md`. Up to 6 workers run at
+the same time. When one is done its chat closes and the next waiting piece starts. In the Claude desktop app its phases are sessions you can watch; Codex's phases are
+chats in the Codex app, archived when their part is done. It needs a Git project. More in [the design](../docs/architecture.md#the-hub-as-built).
 
 **Token graphs:** Open **Tokens** on the dashboard or press **Graphs** in the
 Claude Code panel. The graph shows new tokens per day for Claude and Codex

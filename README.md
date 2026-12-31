@@ -51,6 +51,7 @@ Type one of these in Claude Code or in Codex:
 | You type | What happens |
 |---|---|
 | `Use both agents to build: a booking page with email reminders` | They agree on a plan, split it and build it |
+| `Research with the team: which payment service fits a small shop in India?` | Both search the web, a script checks the sources, and the answer is saved in your project |
 | `Debate: should we use SQLite or Postgres here?` | Both argue until they agree, or you see both sides |
 | `Open the twinparley dashboard` | Limits, tokens and settings on one page |
 
@@ -68,7 +69,8 @@ Type one of these in Claude Code or in Codex:
 **You can watch it.** In the Claude desktop app, Claude opens its phases as sessions beside your chat. Codex's phases show as chats in the
 Codex app. When the job is done, they are archived, not deleted.
 
-If one agent reaches its limit in the middle, the other carries on from the same files.
+If one agent reaches its limit in the middle, the other carries on from the same files. This also works in a normal chat: when a used-up limit
+cuts off your request, the other app finishes it in the background. If that needs publishing, paying or installing, it leaves that step to you.
 
 ## What you get
 
@@ -77,6 +79,10 @@ If one agent reaches its limit in the middle, the other carries on from the same
 - **1,223 skills on demand.** Two small tools find and open one skill when it is needed, instead of loading them all. A [hand-made map](panel/skill-map/README.md) settles 62 common jobs, so the same kind of work gets the same skill.
 - **Karpathy guidelines built in.** Four habits for coding: think first, keep it simple, change only what is needed, and check the result. Written by [others](https://github.com/multica-ai/andrej-karpathy-skills) from Andrej Karpathy's public remarks; he did not make or endorse this plugin.
 - **Premium UI built in.** One short design skill, about 1,000 tokens, for websites, dashboards, app screens and scroll-driven 3D pages. Written for twinparley from the ideas of [ten well-known design skills](panel/NOTICE.md#premium-ui).
+- **Research that is kept.** Claude looks for facts, options and steps; Codex looks for doubts, criticism and mistakes. A script then opens every
+  source and looks for the exact words behind each point, which costs no tokens. All of it stays in `research.gemini/`, so the next chat reads one
+  short summary instead of searching again. You can add a Gemini Deep Research report: you paste the question and copy the report, and the
+  plugin saves it. It never operates the Gemini website, because Google's terms do not allow that.
 - **Autopilot.** Say "an app like X": the agent studies what X shows in public, suggests improvements, asks you once, then builds with the right skills and checks the result.
 - **Human mind.** A short skill on how people notice, wait and choose, and how to spot manipulation.
 - **Your Claude chat in Codex.** A short copy, so you can carry on in the other app.
@@ -91,8 +97,8 @@ If one agent reaches its limit in the middle, the other carries on from the same
 
 ## Numbers
 
-**A team costs more tokens than one agent.** That is why one agent is the default, and the second joins only when you ask or when the
-tests still fail after three tries.
+**A team costs more tokens than one agent.** Both work by default because that is quicker when a job splits well. Questions and
+small edits stay with one agent. To use fewer tokens, choose Claude or Codex as main agent on the dashboard: that one then works alone unless you ask.
 
 | Job | One agent | Team | Result |
 |---|---|---|---|
@@ -106,7 +112,7 @@ a small bakery page with an order form took 161k new tokens and 3.5 minutes in o
 [Spec and tests](results/big-job) &middot; [details](docs/architecture.md#the-hub-as-built)
 
 **Use a team for** a second look at work that matters, decisions worth arguing about, and carrying on when one app is out of limit.
-**Use one agent for** everything else.
+**Choose one main agent** when tokens matter more than time.
 
 Ask for a comparison and twinparley measures your own job both ways. That costs extra tokens.
 
@@ -119,12 +125,15 @@ twinparley has no online service and no account, and collects nothing. It runs o
 - A skill is downloaded from its author's GitHub page when an agent opens it, and checked against the version in our index. 26 with risky
   wording wait for your yes. The check finds common tricks; it does not prove a skill is safe.
 - In Claude Code, a chat that is at least half full is compressed after a turn. `Customize` turns it off.
-- `.duo/` stays out of Git.
+- `.duo/` and `research.gemini/` stay out of Git.
+- For research, both agents get the question and web search, but not your files.
 
 ## Known limits
 
 - Tested on one Windows computer. Mac and Linux are not tested yet; [tell us](https://github.com/kanaparthiAdarsh-web/twinparley/issues) how it goes.
 - Team jobs need a project that uses Git.
+- Taking over a stopped Codex chat needs Claude Code to be open. Taking over a stopped Claude chat needs only that chat's app.
+- The source check proves that the words are on the page, not that the page is right.
 - Codex does not let plugins draw a panel, so there the dashboard is a page in its browser.
 
 ## More

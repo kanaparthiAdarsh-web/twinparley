@@ -11,15 +11,17 @@ import { appServer } from './codex.mjs'
 const ONE = 6000, START = 60000 // characters: the longest message, and how much of an old chat goes in at first
 const SECRET = /\b(?:sk-[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|AKIA[A-Z0-9]{16}|xox[abpr]-[\w-]{10,}|AIza[\w-]{30,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]+)|-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g
 
-const clean = t => {
+export const clean = t => {
   const plain = t.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').replace(SECRET, '[secret removed]').trim()
   return plain.length > ONE ? `${plain.slice(0, ONE)}\n[shortened]` : plain
 }
 const textOf = c => (typeof c === 'string' ? c : Array.isArray(c) ? c.filter(b => b.type === 'text').map(b => b.text).join('\n') : '')
 
-// The person's messages and the last answer of each finished turn, oldest first.
+// The person's messages and the last answer of each finished turn, oldest first. waiting: messages with no answer yet;
+// doing: what the agent said on the way to it.
 export function talk(jsonl) {
   const out = []
+  let doing = ''
   let title, all = 0, typed = false, marked = false // all: characters of every message, as a full copy would hold
   for (const l of jsonl.split('\n')) {
     let m
@@ -33,14 +35,17 @@ export function talk(jsonl) {
     if (m.type === 'user' || later) {
       const text = clean(later ? textOf(m.attachment.prompt) : textOf(m.message?.content))
       // Commands, their output and notices are written by the app, not typed as a message.
-      if (text && !/^(<(command-|local-command|task-notification|bash-)|\[Request interrupted|Caveat:)/.test(text)) out.push({ id: m.uuid, role: 'user', text, at: m.timestamp })
+      if (text && !/^(<(command-|local-command|task-notification|bash-)|\[Request interrupted|Caveat:)/.test(text)) out.push({ id: m.uuid, role: 'user', text, at: m.timestamp }), doing = ''
+    } else if (m.type === 'assistant' && m.message?.stop_reason === 'tool_use') {
+      doing += clean(textOf(m.message.content)).replace(/$/, '\n')
     } else if (m.type === 'assistant' && m.message?.stop_reason === 'end_turn') {
       const text = clean(textOf(m.message.content))
       if (text) out.push({ id: m.uuid, role: 'assistant', text, at: m.timestamp })
     }
   }
-  while (out.at(-1)?.role === 'user') out.pop() // still being answered
-  return { title, all, messages: out, helper: marked && !typed }
+  const waiting = []
+  while (out.at(-1)?.role === 'user') waiting.unshift(out.pop()) // still being answered
+  return { title, all, waiting, doing: doing.trim(), messages: out, helper: marked && !typed }
 }
 
 // What to add now. A long old chat starts with its first message and its newest part.
@@ -56,10 +61,14 @@ export function fresh(messages, lastId) {
   return [first, { id: `${first.id}-gap`, role: 'assistant', text: '(Older messages are left out to save tokens. See .duo/combined.md for decisions and changes.)', at: first.at }, ...messages.slice(Math.max(1, from))]
 }
 
-export async function share(sessionId, cwd, { home = homedir(), exe = findCodex(), codexHome = process.env.CODEX_HOME ?? join(home, '.codex') } = {}) {
+export function chatFile(sessionId, home = homedir()) {
   if (!/^[\w-]+$/.test(sessionId)) throw new Error('not a chat id')
   const projects = join(home, '.claude', 'projects')
-  const source = readdirSync(projects).map(d => join(projects, d, `${sessionId}.jsonl`)).find(existsSync)
+  return readdirSync(projects).map(d => join(projects, d, `${sessionId}.jsonl`)).find(existsSync)
+}
+
+export async function share(sessionId, cwd, { home = homedir(), exe = findCodex(), codexHome = process.env.CODEX_HOME ?? join(home, '.codex') } = {}) {
+  const source = chatFile(sessionId, home)
   if (!source) return 'no chat yet'
   const { title, all, messages, helper } = talk(readFileSync(source, 'utf8'))
   if (helper) return 'a helper chat, not copied' // it would stay in Codex after the helper is closed

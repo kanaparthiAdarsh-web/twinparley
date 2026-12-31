@@ -71,12 +71,12 @@ test('skills: the built-in Karpathy skill is the indexed original, and both apps
   const panel = p => readFileSync(new URL(`../panel/${p}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
   const text = panel('codex-skills/karpathy-guidelines/SKILL.md')
   assert.equal(createHash('sha256').update(text).digest('hex'), all.find(s => s.skill === 'karpathy-guidelines').sha256)
-  assert.deepEqual(JSON.parse(panel('.claude-plugin/plugin.json')).skills, ['karpathy-guidelines', 'premium-ui', 'autopilot', 'human-mind'].map(s => `./codex-skills/${s}`))
+  assert.deepEqual(JSON.parse(panel('.claude-plugin/plugin.json')).skills, ['karpathy-guidelines', 'premium-ui', 'autopilot', 'human-mind', 'research-team'].map(s => `./codex-skills/${s}`))
   assert.equal(JSON.parse(panel('.codex-plugin/plugin.json')).skills, './codex-skills/')
 })
 
 test('skills: our own skills stay short', () => {
-  for (const name of ['premium-ui', 'autopilot', 'human-mind']) {
+  for (const name of ['premium-ui', 'autopilot', 'human-mind', 'research-team']) {
     const text = readFileSync(new URL(`../panel/codex-skills/${name}/SKILL.md`, import.meta.url), 'utf8')
     assert.match(text, new RegExp(`^---\\r?\\nname: ${name}\\r?\\ndescription: \\S`))
     assert.ok(text.length < 4500, `${name}: ${text.length} characters`)

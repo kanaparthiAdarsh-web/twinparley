@@ -6,8 +6,8 @@ Use: twinparley/autopilot
 Not: opening up another company's app file. Study what any user can see.
 
 ## Internet research
-When: web research | internet search | web search | search internet | find sources | market research
-Use: mattpocock/skills/research
+When: web research | internet search | web search | search internet | find sources | market research | deep research | gemini
+Use: twinparley/research-team, mattpocock/skills/research
 
 ## Browser work
 When: browser automation | control browser | open website | fill form | browser skill

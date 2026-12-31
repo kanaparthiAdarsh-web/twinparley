@@ -12,7 +12,7 @@ import { columns } from './chart.mjs'
 import { change, stats } from './stats.mjs'
 import { answer, open as openSkill, wider } from './skills.mjs'
 import { duo, SAYS, scene, withTeam } from './duo.mjs'
-import { current, goOn, report, start, stop } from './hub.mjs'
+import { addGemini, current, goOn, report, start, stop } from './hub.mjs'
 import { whoCanWork } from './who.mjs'
 import { CLAUDE, CODEX } from '../hooks/logos.mjs'
 
@@ -125,13 +125,14 @@ const TOOLS = [{
   inputSchema: text({ id: { type: 'string' }, user_approved: { type: 'boolean', description: 'True only if the user approved this held or unchecked skill in the chat' } }, ['id']),
 }, {
   name: 'team_start',
-  description: 'Let Claude and Codex work as a team on this project, in the background. Give 1 to 12 parts; parts that do not need each other run at the same time, each in its own copy, then get tested, checked by the other agent and joined. With plan: true and no parts, both agents debate a plan until they agree, split it into phases and pick a model for each. Without either, they debate the goal as a question and return one answer: nothing gets built, so use that only if the user wants just an answer. Each phase gets 2 to 5 fitting skills. At the end Codex and Claude both check everything until both agree, a short report goes in .duo/combined.md and all worker sessions close. By default do the work alone, also big jobs: a team costs more tokens. Use this only if the user asks for both agents, a team or a debate, or with partner: true if tests still fail after you tried three times. Then call team_status.',
+  description: 'Let Claude and Codex work as a team on this project, in the background. Give 1 to 12 parts; parts that do not need each other run at the same time, each in its own copy, then get tested, checked by the other agent and joined. With plan: true and no parts, both agents debate a plan until they agree, split it into phases and pick a model for each. Without either, they debate the goal as a question and return one answer: nothing gets built, so use that only if the user wants just an answer. Each phase gets 2 to 5 fitting skills. At the end Codex and Claude both check everything until both agree, a short report goes in .duo/combined.md and all worker sessions close. With research: true and a goal, both search the web and save it in research.gemini/. By default both agents work at the same time on every job bigger than a small edit: give the other agent half of the pieces as parts with partner: true, and do your own meanwhile, in different files. Only if .duo/settings.json names one main agent, work alone unless the user asks for a team. Also use partner: true for one part if tests still fail after you tried three times. Then call team_status.',
   inputSchema: text({
     project: { type: 'string', description: 'Full path of the open project folder' },
     goal: { type: 'string', description: 'The whole job, or the question to debate' },
     parts: { type: 'array', items: text({ name: { type: 'string', description: 'Short, like menu-page' }, task: { type: 'string', description: 'Everything the worker must know; it cannot see this chat' }, after: { type: 'array', items: { type: 'string' }, description: 'Parts that must finish first' }, skills: { type: 'array', items: { type: 'string' }, description: '2 to 5 ids from find_skill that fit, best first' }, size: { type: 'string', enum: ['small', 'normal', 'top'], description: 'Model size. Leave out for the smallest that the mode allows; top only for hard work' } }, ['name', 'task']) },
     partner: { type: 'boolean', description: 'The other agent alone does the given parts: its share of a split job, or one part you are stuck on (say what fails and what you tried)' },
     plan: { type: 'boolean', description: 'The agents plan and split a big job themselves. Leave parts out' },
+    research: { type: 'boolean', description: 'Web research on the goal by both agents. First read research.gemini/INDEX.md; it may be there already' },
     split: { type: 'boolean', description: 'With plan: true. Stop after the plan and return its phases, so you can open visible sessions for them' },
     check: { type: 'boolean', description: 'After a split job: Codex, then Claude, check everything changed since the plan. Finished only if both agree' },
     test: { type: 'string', description: 'Command that must pass, such as npm test' },
@@ -140,7 +141,7 @@ const TOOLS = [{
 }, {
   name: 'team_status',
   description: 'Waits for the team job, then gives a short report. Call again while it says working. Tell the user the result, open problems and questions. Never settle a disagreement for the user.',
-  inputSchema: text({ project: { type: 'string' }, action: { type: 'string', enum: ['wait', 'stop', 'continue'], description: 'continue: run the unfinished parts again' } }, ['project']),
+  inputSchema: text({ project: { type: 'string' }, action: { type: 'string', enum: ['wait', 'stop', 'continue', 'gemini'], description: 'continue: run the unfinished parts again. gemini: only when the user says the Gemini report is copied; saves the clipboard to the last research' } }, ['project']),
 }, {
   name: 'dashboard',
   description: 'Opens the twinparley dashboard: Claude and Codex connection, 5-hour and weekly limits, token graphs, mode and main agent; or its setup page. Returns a local address; open it in the in-app browser beside the chat.',
@@ -158,7 +159,7 @@ function serve() {
     try { m = JSON.parse(message) } catch { return }
     if (m.id === undefined) return
     if (m.method === 'initialize' && /codex/i.test(m.params?.clientInfo?.name ?? '')) driver = 'codex'
-    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.10.0' } } })
+    if (m.method === 'initialize') return send({ id: m.id, result: { protocolVersion: m.params?.protocolVersion ?? '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'twinparley', version: '0.11.0' } } })
     if (m.method === 'ping') return send({ id: m.id, result: {} })
     if (m.method === 'tools/list') return send({ id: m.id, result: { tools: TOOLS } })
     if (m.method !== 'tools/call' || !TOOLS.some(t => t.name === m.params?.name)) return send({ id: m.id, error: { code: -32601, message: 'not found' } })
@@ -176,6 +177,7 @@ function serve() {
       }
       if (m.params.name === 'team_status') {
         if (args.action === 'continue') goOn(project)
+        if (args.action === 'gemini') await addGemini(project)
         if (args.action === 'stop' && !stop(project)) return say('Nothing is running.')
         // Codex gives a tool one minute, so this answers earlier and is called again.
         for (const end = Date.now() + 50000; current(project)?.state === 'working' && Date.now() < end;) await new Promise(ok => setTimeout(ok, 500))

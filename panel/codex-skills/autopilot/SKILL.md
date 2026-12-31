@@ -14,6 +14,7 @@ The person's words come first, then the project's own rules, then the lead skill
 Write three lines: what they want, who it is for, how we will know it is done. Look in the project before asking. Small job without an example: go to 5.
 
 ## 2. Study the example, if they named one
+- If `research.gemini/INDEX.md` has it already, use that. For a big idea use the skill `research-team`.
 - Look it up now with web search or the browser, also if you know it: 2 to 4 searches are enough. Without web access, say so.
 - Use only what any user can see: its website, store page, help pages, public screenshots and reviews. Do not open up its app file, private API or anything behind a login.
 - Note: main job, screens in order, steps of the main task, what feels fast or trustworthy, what reviewers complain about.

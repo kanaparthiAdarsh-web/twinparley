@@ -17,7 +17,10 @@ const end = child => {
 export const stopAll = () => { for (const child of running) end(child) }
 
 // The messages both apps give when the 5-hour or weekly limit is used up.
-export const isLimit = e => /usage.?limit|hit your (\S+ ){0,2}limit|(session|weekly|5-hour) limit/i.test(String(e?.message ?? e))
+export const isLimit = e => {
+  const words = String(e?.message ?? e)
+  return /usage.?limit|hit your (\S+ ){0,2}limit|(session|weekly|5-hour) limit|out of credits/i.test(words) && !/not your usage limit/i.test(words) // a short pause for everyone is not a used-up limit
+}
 
 export function run(cmd, args, { input = '', cwd, timeoutMs }) {
   return new Promise((resolve, reject) => {
@@ -78,7 +81,8 @@ function noTrustEntry(cwd) {
   return ['-c', `projects={${[...roots].map(r => `${JSON.stringify(r)}={trust_level="untrusted"}`).join(',')}}`]
 }
 
-export function codexSession(cwd, { write = true } = {}) {
+// web: may search the internet. Such a session gets an empty folder, so no page can make it leak the project.
+export function codexSession(cwd, { write = true, web = false } = {}) {
   let id, before = { input: 0, cached: 0, output: 0 }
   return async function ask(prompt, schema, timeoutMs, model = MODELS.codex, effort) {
     const dir = mkdtempSync(join(tmpdir(), 'duo-io-'))
@@ -88,6 +92,7 @@ export function codexSession(cwd, { write = true } = {}) {
         '--disable', 'plugins', '--disable', 'apps', '--json', '-o', last]
       // Without a named sandbox type, Codex on Windows quietly becomes read-only.
       if (process.platform === 'win32') args.push('-c', 'windows.sandbox="elevated"')
+      if (web) args.push('--skip-git-repo-check', '-c', 'web_search="live"')
       if (effort) args.push('-c', `model_reasoning_effort="${effort}"`)
       if (schema) {
         writeFileSync(join(dir, 'schema.json'), JSON.stringify(schema))
@@ -136,7 +141,7 @@ export function codexChat(cwd, title, project) {
         if (p?.threadId !== id) return
         if (method === 'item/completed' && p.item.type === 'agentMessage') text = p.item.text
         if (method === 'thread/tokenUsage/updated') total = p.tokenUsage.total
-        if (method === 'turn/completed') p.turn.status === 'completed' ? ok() : no(new Error(`Codex failed: ${p.turn.error?.message ?? p.turn.status}`))
+        if (method === 'turn/completed') p.turn.status === 'completed' ? ok() : no(new Error(`Codex failed: ${p.turn.error?.codexErrorInfo === 'usageLimitExceeded' ? 'usage limit reached. ' : ''}${p.turn.error?.message ?? p.turn.status}`))
       }
     })
     finished.catch(() => {})
@@ -163,12 +168,12 @@ export function codexChat(cwd, title, project) {
   return ask
 }
 
-export function claudeSession(cwd, { write = false } = {}) {
+export function claudeSession(cwd, { write = false, web = false } = {}) {
   let id
   async function ask(prompt, schema, timeoutMs, model = MODELS.claude, effort) {
     // Never a command tool: Claude has no sandbox for commands on Windows. It edits only inside cwd.
-    const args = ['-p', '--model', model, '--tools', write ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep', '--setting-sources', '',
-      ...(write ? ['--permission-mode', 'acceptEdits'] : []),
+    const args = ['-p', '--model', model, '--tools', web ? 'WebSearch,WebFetch' : write ? 'Read,Glob,Grep,Edit,Write' : 'Read,Glob,Grep', '--setting-sources', '',
+      ...(write ? ['--permission-mode', 'acceptEdits'] : web ? ['--allowedTools', 'WebSearch,WebFetch'] : []),
       '--strict-mcp-config', '--output-format', 'json']
     if (schema) args.push('--json-schema', JSON.stringify(schema))
     if (effort) args.push('--effort', effort)

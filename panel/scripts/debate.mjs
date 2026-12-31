@@ -41,7 +41,7 @@ export async function planTogether(goal, lead, other, wrong, onClash = () => {})
 Job: ${goal}
 
 plan: how you will do it and why, at most 100 words.
-phases: the work, split. The person asked for both agents to build, so when the job has two or more separate pieces, make phases that run at the same time, each with its own files. Each phase opens a new session that costs tokens, so never more than the job needs; a job in one piece stays one phase.
+phases: the work, split. The person asked for both agents to build, and wants it fast: make every piece that can be built separately its own phase, so up to 6 run at the same time, each with its own files. Agree on shared names in the tasks instead of making one phase wait for another. Each phase opens a new session that costs tokens, so do not cut one small piece in two; a job in one piece stays one phase.
 - name: short, small letters, digits and hyphens.
 - task: all the worker must know, as it sees nothing else: files, exact names shared with other phases, and how to tell it is done.
 - after: names of earlier phases it needs. Phases without this run at the same time, so they must not change the same lines.

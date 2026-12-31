@@ -329,3 +329,13 @@ test('hub: a plan with one phase is checked by both bosses too', async () => {
   await go(folder({ mode: 'full' }), { plan: true }, use)
   assert.deepEqual(use.calls.filter(c => c.kind === 'review').map(c => c.agent), ['codex', 'claude'])
 })
+
+test('hub: a finished part closes its chat before the job ends, the next part takes its place, and steps in a row are shared', async () => {
+  const dir = folder({ mode: 'light', main: 'both' }), log = []
+  const base = pretend({ act: async i => { const n = /\nmake (\w+)/.exec(i.prompt)[1]; log.push(`start ${n}`); put(i, `${n}.txt`, n) } })
+  const use = { ...base, session: (agent, cwd, write, title) => Object.assign(base.session(agent, cwd, write), { close: () => log.push(`close ${title}`) }) }
+  const job = await go(dir, { parts: [part('a'), part('b', { after: ['a'] }), part('c', { after: ['b'] })] }, use)
+  assert.equal(job.state, 'done', report(job))
+  assert.deepEqual(log.slice(0, 6), ['start a', 'close a', 'start b', 'close b', 'start c', 'close c'])
+  assert.equal(new Set(job.parts.map(p => p.agent)).size, 2)
+})
