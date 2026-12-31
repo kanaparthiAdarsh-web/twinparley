@@ -73,7 +73,10 @@ Each has its own file: when a skill applies, which one, and what **not** to use 
   A number or a pick may never rest on a point that is not proven. Gemini's claims count only if a checked point says the same.
 - **Where tokens are saved:** the proof check is a script; a Gemini report goes from the clipboard to a file, not through the chat; later chats
   read one summary.
-- **What it cannot prove:** that a page itself is right. Pages that refuse scripts are marked `[not opened]`.
+- **What it cannot prove:** that a page itself is right. PDFs and pages that refuse scripts are marked `[not opened]`. Sites like Reddit
+  hide their text from scripts, so a true point can be marked `[not found]`.
+- **Measured once** (bike taxi apps in India): 5.3 minutes, 136k new tokens, 45 points, 34 proven. A later question in a new chat was
+  answered from the folder with no web search.
 
 ## How this saves tokens
 
