@@ -32,8 +32,8 @@ export function openTopic(project, question, id) {
 
 export function saveHalf(project, topic, file, question, who, { sections, gaps }) {
   const link = p => (/^https?:\/\/[^\s<>]+$/.test(p.url) ? ` [source](<${p.url}>) [${p.proof}]` : ' [no source]')
-  const body = sections.map(s => `## ${flat(s.title)}\n\n${s.points.map(p => `- ${flat(p.text)}${p.date ? ` (${flat(p.date)})` : ''}${link(p)}`).join('\n') || '- Nothing found.'}`).join('\n\n')
-  writeFileSync(join(project, FOLDER, topic, `${file}.md`), `# ${flat(question)}\n\nBy ${who}, ${day()}. A script opened every source. [checked]: the words behind the point are on that page. [not found]: the script did not see them; the point may be wrong, or the site hides its text from scripts, so do not rely on it before a look. [not opened]: a PDF, or a page that refused the script.\n\n${body}\n\n## Not found or not sure\n\n${flat(gaps) || 'Nothing named.'}\n`)
+  const body = sections.map(s => `## ${flat(s.title)}\n\n${s.points.map(p => `- ${flat(p.text)}${p.date ? ` (${flat(p.date)})` : ''}${link(p)}${p.quote ? ` "${flat(p.quote).slice(0, 200)}"` : ''}`).join('\n') || '- Nothing found.'}`).join('\n\n')
+  writeFileSync(join(project, FOLDER, topic, `${file}.md`), `# ${flat(question)}\n\nBy ${who}, ${day()}. A script opened every source. [checked]: the quoted words are on that page; compare them with the point. [not found]: the script did not see them; the point may be wrong, or the site hides its text from scripts, so do not rely on it before a look. [not opened]: a PDF, or a page that refused the script.\n\n${body}\n\n## Not found or not sure\n\n${flat(gaps) || 'Nothing named.'}\n`)
 }
 
 // Does this text speak about the question?

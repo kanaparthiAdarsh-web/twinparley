@@ -120,13 +120,18 @@ Ask for a comparison and twinparley measures your own job both ways. That costs 
 
 twinparley has no online service and no account, and collects nothing. It runs on your computer and uses the Claude and Codex logins you already have.
 
-- Your work goes to Anthropic and OpenAI as it does without the plugin. In a team job, **both** see the parts of the project they work on.
-- The Claude chat copy stays on your computer until you write in it in Codex; then Codex sends it to OpenAI. `Customize` turns it off.
+- Your work goes to Anthropic and OpenAI as it does without the plugin. Both agents work by default, so
+  **both** companies see the parts of the project their agent works on. Choose one main agent to stop that, except when you ask for a team
+  or a limit is used up.
+- When a used-up limit stops your chat, your last messages go to the other company's agent by themselves, so it can finish. Text that looks
+  like a key is removed first. Mode `off` stops this.
+- Apart from such a takeover, the Claude chat copy stays on your computer until you write in it in Codex; then Codex sends it to OpenAI. `Customize` turns it off.
 - A skill is downloaded from its author's GitHub page when an agent opens it, and checked against the version in our index. 26 with risky
   wording wait for your yes. The check finds common tricks; it does not prove a skill is safe.
 - In Claude Code, a chat that is at least half full is compressed after a turn. `Customize` turns it off.
 - `.duo/` and `research.gemini/` stay out of Git.
-- For research, both agents get the question and web search, but not your files.
+- For research, both agents get the question and web search, but not your files. The sources are opened from your computer, so those websites
+  see your internet address.
 
 ## Known limits
 

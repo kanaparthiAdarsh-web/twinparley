@@ -39,7 +39,7 @@ test('research: both agents search apart from the project, and only real words o
   assert.deepEqual(use.calls.map(c => c.agent).slice(0, 2).sort(), ['claude', 'codex'])
   for (const c of use.calls) assert.ok(c.web && !c.write && !c.cwd.startsWith(dir))
   const root = join(dir, 'research.gemini'), topic = join(root, job.topic), facts = readFileSync(join(topic, 'facts.md'), 'utf8')
-  assert.match(facts, /Fare is 25.*\[checked\]/); assert.match(facts, /Made up.*\[not found\]/); assert.match(facts, /Lost.*\[not opened\]/)
+  assert.match(facts, /Fare is 25.*\[checked\] "fare is ₹25 for the first 2 km"/); assert.match(facts, /Made up.*\[not found\]/); assert.match(facts, /Lost.*\[not opened\]/)
   assert.match(readFileSync(join(root, 'INDEX.md'), 'utf8'), /Best bike taxi.*summary\.md\): Fixed fares win/)
   assert.match(readFileSync(join(topic, 'summary.md'), 'utf8'), /2 points proven on their page, 2 not found there, 2 could not be opened/)
   assert.equal(spawnSync('git', ['status', '--porcelain', 'research.gemini'], { cwd: dir, encoding: 'utf8' }).stdout.trim(), '', 'nothing for Git to publish')

@@ -76,7 +76,7 @@ Each has its own file: when a skill applies, which one, and what **not** to use 
 - **What it cannot prove:** that a page itself is right. PDFs and pages that refuse scripts are marked `[not opened]`. Sites like Reddit
   hide their text from scripts, so a true point can be marked `[not found]`.
 - **Measured once** (bike taxi apps in India): 5.3 minutes, 136k new tokens, 45 points, 34 proven. A later question in a new chat was
-  answered from the folder with no web search.
+  answered from the folder with no web search, for about 7k new tokens more than an empty chat.
 
 ## How this saves tokens
 

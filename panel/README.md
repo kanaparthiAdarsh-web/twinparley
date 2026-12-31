@@ -49,7 +49,7 @@ tokens, choose Claude or Codex as main agent on the dashboard: that one then wor
 
 **Takeover:** if a used-up limit cuts off your request in a normal chat, the other agent finishes it in the
 background and writes the result in `.duo/combined.md`. It gets your last messages, without anything that looks
-like a key. It never publishes, pays or installs. A stopped Codex chat is noticed within about 3 minutes, and
+like a key; they go to that agent's company, OpenAI or Anthropic. It never publishes, pays or installs. A stopped Codex chat is noticed within about 3 minutes, and
 only while Claude Code is open in that project. Mode `off` turns this off.
 
 **Research:** ask for "research". `codex-skills/research-team` sends both agents to the web, a script opens every
@@ -77,7 +77,7 @@ Only pairs where both runs finished count. The dashboard says "Not measured yet"
 
 **Your Claude Code chat in Codex:** a short copy appears in Codex under the
 same folder. It gets new messages and final answers until you continue it in
-Codex. Switch it off under `chat in Codex` in `Customize`. It stays on this
+Codex. Switch it off under `chat in Codex` in `Customize`. Apart from a takeover, it stays on this
 computer until you write in it; then Codex sends it to OpenAI, like any Codex chat. The dashboard
 compares the short copy with the full chat text. Both sizes use an estimate
 of four characters per token.
